@@ -1,0 +1,9 @@
+﻿Config.example.js
+.clasp.json.example
+LICENSE
+README.md
+SECURITY.md
+CONTEXT.md
+.gitignore
+**/*.md
+docs/**

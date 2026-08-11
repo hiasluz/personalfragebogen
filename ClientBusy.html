@@ -1,0 +1,169 @@
+<div id="busyOverlay" class="busy-overlay" hidden aria-live="polite" aria-busy="false">
+	<div class="busy-card">
+		<div class="busy-spinner" aria-hidden="true"></div>
+		<p class="busy-msg" id="busyMsg">Bitte warten…</p>
+	</div>
+</div>
+<div id="confirmOverlay" class="confirm-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMsg">
+	<div class="confirm-card">
+		<h3 class="confirm-title" id="confirmTitle">Bestätigen</h3>
+		<p class="confirm-msg" id="confirmMsg"></p>
+		<div class="confirm-actions">
+			<button type="button" class="btn btn-secondary" id="confirmCancel">Abbrechen</button>
+			<button type="button" class="btn btn-primary" id="confirmOk">Bestätigen</button>
+		</div>
+	</div>
+</div>
+<script>
+(function (global) {
+	var depth = 0;
+	var overlay = null;
+	var msgEl = null;
+	var confirmOverlay = null;
+	var confirmTitleEl = null;
+	var confirmMsgEl = null;
+	var confirmOkBtn = null;
+	var confirmCancelBtn = null;
+	var confirmResolver = null;
+
+	function busyEls() {
+		overlay = overlay || document.getElementById('busyOverlay');
+		msgEl = msgEl || document.getElementById('busyMsg');
+	}
+
+	function confirmEls() {
+		confirmOverlay = confirmOverlay || document.getElementById('confirmOverlay');
+		confirmTitleEl = confirmTitleEl || document.getElementById('confirmTitle');
+		confirmMsgEl = confirmMsgEl || document.getElementById('confirmMsg');
+		confirmOkBtn = confirmOkBtn || document.getElementById('confirmOk');
+		confirmCancelBtn = confirmCancelBtn || document.getElementById('confirmCancel');
+	}
+
+	function setInteractiveDisabled(disabled) {
+		document.querySelectorAll('button, input[type="file"], input[type="submit"], .btn').forEach(function (el) {
+			if (el.id === 'confirmOk' || el.id === 'confirmCancel') return;
+			if (disabled) {
+				if (!el.hasAttribute('data-busy-prev')) {
+					el.setAttribute('data-busy-prev', el.disabled ? '1' : '0');
+				}
+				el.disabled = true;
+			} else if (el.hasAttribute('data-busy-prev')) {
+				el.disabled = el.getAttribute('data-busy-prev') === '1';
+				el.removeAttribute('data-busy-prev');
+			}
+		});
+	}
+
+	function showBusy(message) {
+		busyEls();
+		depth += 1;
+		if (msgEl) msgEl.textContent = message || 'Bitte warten…';
+		if (overlay) {
+			overlay.hidden = false;
+			overlay.setAttribute('aria-busy', 'true');
+		}
+		document.body.classList.add('is-busy');
+		setInteractiveDisabled(true);
+	}
+
+	function hideBusy() {
+		busyEls();
+		depth = Math.max(0, depth - 1);
+		if (depth > 0) return;
+		if (overlay) {
+			overlay.hidden = true;
+			overlay.setAttribute('aria-busy', 'false');
+		}
+		document.body.classList.remove('is-busy');
+		setInteractiveDisabled(false);
+	}
+
+	/**
+	 * google.script.run mit Overlay + Button-Lock bis Success/Failure.
+	 * @param {string} message
+	 * @param {{success?: Function, failure?: Function, call: function(*): void}} opts
+	 */
+	function runServer(message, opts) {
+		showBusy(message || 'Bitte warten…');
+		var finished = false;
+		function done() {
+			if (finished) return;
+			finished = true;
+			hideBusy();
+		}
+		var runner = google.script.run
+			.withSuccessHandler(function (res) {
+				done();
+				if (opts && opts.success) opts.success(res);
+			})
+			.withFailureHandler(function (err) {
+				done();
+				if (opts && opts.failure) opts.failure(err);
+			});
+		if (opts && typeof opts.call === 'function') {
+			opts.call(runner);
+		}
+	}
+
+	function closeConfirm(result) {
+		confirmEls();
+		if (confirmOverlay) confirmOverlay.hidden = true;
+		document.body.classList.remove('is-confirm-open');
+		var resolve = confirmResolver;
+		confirmResolver = null;
+		if (resolve) resolve(!!result);
+	}
+
+	/**
+	 * In-page Confirm (kein window.confirm — iframe-safe).
+	 * @param {string} message
+	 * @param {{title?: string, okLabel?: string, cancelLabel?: string}=} opts
+	 * @returns {Promise<boolean>}
+	 */
+	function confirmModal(message, opts) {
+		opts = opts || {};
+		confirmEls();
+		if (confirmResolver) closeConfirm(false);
+		if (confirmTitleEl) confirmTitleEl.textContent = opts.title || 'Bestätigen';
+		if (confirmMsgEl) confirmMsgEl.textContent = message || '';
+		if (confirmOkBtn) confirmOkBtn.textContent = opts.okLabel || 'Bestätigen';
+		if (confirmCancelBtn) confirmCancelBtn.textContent = opts.cancelLabel || 'Abbrechen';
+		if (confirmOverlay) confirmOverlay.hidden = false;
+		document.body.classList.add('is-confirm-open');
+		if (confirmOkBtn) confirmOkBtn.focus();
+		return new Promise(function (resolve) {
+			confirmResolver = resolve;
+		});
+	}
+
+	function bindConfirmOnce() {
+		confirmEls();
+		if (!confirmOkBtn || confirmOkBtn.getAttribute('data-bound') === '1') return;
+		confirmOkBtn.setAttribute('data-bound', '1');
+		confirmCancelBtn.setAttribute('data-bound', '1');
+		confirmOkBtn.addEventListener('click', function () { closeConfirm(true); });
+		confirmCancelBtn.addEventListener('click', function () { closeConfirm(false); });
+		confirmOverlay.addEventListener('click', function (ev) {
+			if (ev.target === confirmOverlay) closeConfirm(false);
+		});
+		document.addEventListener('keydown', function (ev) {
+			if (!confirmOverlay || confirmOverlay.hidden) return;
+			if (ev.key === 'Escape') {
+				ev.preventDefault();
+				closeConfirm(false);
+			}
+		});
+	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', bindConfirmOnce);
+	} else {
+		bindConfirmOnce();
+	}
+
+	global.showBusy = showBusy;
+	global.hideBusy = hideBusy;
+	global.runServer = runServer;
+	global.confirmModal = confirmModal;
+})(window);
+</script>

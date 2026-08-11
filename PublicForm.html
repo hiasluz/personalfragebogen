@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+	<base target="_top">
+	<title>Personalfragebogen</title>
+	<?!= include('Styles'); ?>
+</head>
+<body>
+	<div class="page" id="app">
+		<header class="header-brand">
+			<?!= include('Logo'); ?>
+			<p class="brand">Luzernenhof</p>
+		</header>
+		<h1 class="headline" id="formTitle">Personalfragebogen</h1>
+		<p class="sub" id="formSub">Bitte Angaben ausfüllen. Entwurf speichern möglich.</p>
+		<div id="profilBadge" class="profil-badge" style="display:none" aria-live="polite"></div>
+		<div id="banner" class="banner banner-info" style="display:none"></div>
+		<div id="formRoot"></div>
+		<div class="section" id="rvSection" style="display:none">
+			<h2>Merkblatt RV-Befreiung</h2>
+			<div class="merkblatt" id="rvMerkblatt"></div>
+		</div>
+		<div class="section" id="nachweisSection" style="display:none">
+			<h2>7. Nachweise (Upload)</h2>
+			<p class="hint" id="nachweisHint">Nur die für deine Angaben relevanten Nachweise. Fehlende kannst du später nachreichen.</p>
+			<div id="nachweisList"></div>
+			<p class="nachweis-missing-summary" id="nachweisMissingSummary" style="display:none"></p>
+			<label class="check-row" style="margin-top:12px">
+				<input type="checkbox" id="missingNachweis">
+				<span>Ich reiche fehlende Nachweise später nach</span>
+			</label>
+		</div>
+		<div class="section" id="sigSection">
+			<h2>8. Unterschrift</h2>
+			<p class="hint" id="sigIntroHint">Zeichnen oder Bild hochladen. Bei Minderjährigkeit (&lt; 18) zusätzlich gesetzliche Vertretung.</p>
+			<div class="sig-unit" id="sigUnitMain" data-sig="main">
+				<div class="sig-mode-tabs" role="tablist" aria-label="Unterschrift-Methode">
+					<button type="button" class="sig-mode-tab is-active" role="tab" aria-selected="true" data-mode="draw">Zeichnen</button>
+					<button type="button" class="sig-mode-tab" role="tab" aria-selected="false" data-mode="upload">Bild hochladen</button>
+				</div>
+				<div class="sig-pane is-active" data-pane="draw">
+					<div class="sig-wrap"><canvas id="sigCanvas" width="640" height="160"></canvas></div>
+					<button type="button" class="btn-ghost" id="clearSig">Unterschrift löschen</button>
+				</div>
+				<div class="sig-pane" data-pane="upload" hidden>
+					<label class="upload-drop sig-upload-drop" id="sigDropMain" for="sigFileMain">
+						<input type="file" id="sigFileMain" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" hidden>
+						<span class="upload-drop-label">Unterschrift wählen oder hier ablegen</span>
+						<span class="upload-drop-sub">PNG, JPEG oder WebP</span>
+					</label>
+					<div class="sig-preview-wrap" id="sigPreviewWrapMain" hidden>
+						<img class="sig-preview" id="sigPreviewMain" alt="Vorschau Unterschrift">
+						<div class="sig-preview-actions">
+							<button type="button" class="btn-ghost" id="clearSigUpload">Bild entfernen</button>
+							<label class="btn-ghost sig-replace-label" for="sigFileMain">Ersetzen</label>
+						</div>
+					</div>
+				</div>
+			</div>
+			<div id="guardianSigBlock" style="display:none;margin-top:20px">
+				<p class="hint" id="guardianSigHint">Unterschrift gesetzliche Vertretung</p>
+				<div class="sig-unit" id="sigUnitGuardian" data-sig="guardian">
+					<div class="sig-mode-tabs" role="tablist" aria-label="Vertreter-Unterschrift-Methode">
+						<button type="button" class="sig-mode-tab is-active" role="tab" aria-selected="true" data-mode="draw">Zeichnen</button>
+						<button type="button" class="sig-mode-tab" role="tab" aria-selected="false" data-mode="upload">Bild hochladen</button>
+					</div>
+					<div class="sig-pane is-active" data-pane="draw">
+						<div class="sig-wrap"><canvas id="sigGuardian" width="640" height="160"></canvas></div>
+						<button type="button" class="btn-ghost" id="clearSigG">Löschen</button>
+					</div>
+					<div class="sig-pane" data-pane="upload" hidden>
+						<label class="upload-drop sig-upload-drop" id="sigDropGuardian" for="sigFileGuardian">
+							<input type="file" id="sigFileGuardian" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" hidden>
+							<span class="upload-drop-label">Unterschrift wählen oder hier ablegen</span>
+							<span class="upload-drop-sub">PNG, JPEG oder WebP</span>
+						</label>
+						<div class="sig-preview-wrap" id="sigPreviewWrapGuardian" hidden>
+							<img class="sig-preview" id="sigPreviewGuardian" alt="Vorschau Vertreter-Unterschrift">
+							<div class="sig-preview-actions">
+								<button type="button" class="btn-ghost" id="clearSigGUpload">Bild entfernen</button>
+								<label class="btn-ghost sig-replace-label" for="sigFileGuardian">Ersetzen</label>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="actions">
+			<button type="button" class="btn btn-secondary" id="btnDraft">Entwurf speichern</button>
+			<button type="button" class="btn btn-primary" id="btnSubmit">Absenden</button>
+		</div>
+	</div>
+	<?!= include('ClientBusy'); ?>
+	<script>
+		var TOKEN = <?!= JSON.stringify(token) ?>;
+		var DEFAULT_EMAIL = <?!= JSON.stringify(defaultFormEmail || 'hr@example.org') ?>;
+		var EU_EWR_CH = {
+			DE:1,AT:1,BE:1,BG:1,HR:1,CY:1,CZ:1,DK:1,EE:1,FI:1,FR:1,GR:1,HU:1,IE:1,IT:1,
+			LV:1,LT:1,LU:1,MT:1,NL:1,PL:1,PT:1,RO:1,SK:1,SI:1,ES:1,SE:1,IS:1,LI:1,NO:1,CH:1
+		};
+		var state = null;
+		var payload = {};
+		var fieldByKey = {};
+		var uploadIds = [];
+
+		function showBanner(msg, type) {
+			var el = document.getElementById('banner');
+			el.style.display = 'block';
+			el.className = 'banner banner-' + (type || 'info');
+			el.textContent = msg;
+		}
+
+		function ageFromGebDatum(gebDatum) {
+			if (!gebDatum) return null;
+			var d = new Date(String(gebDatum));
+			if (isNaN(d.getTime())) return null;
+			var now = new Date();
+			var age = now.getFullYear() - d.getFullYear();
+			var m = now.getMonth() - d.getMonth();
+			if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
+			return age;
+		}
+
+		function statusMatrixDerivedFlags(profil, data) {
+			var status = String((data && data.statusBeiBeginn) || '');
+			var isPraktik = profil === 'schuelerpraktikum';
+			return {
+				_studienPruefungsordnung:
+					!isPraktik && status === 'student' && String(data.pflichtpraktikum || '') === 'ja' ? 'ja' : 'nein',
+				_zusageEinschreibung:
+					!isPraktik && status === 'schulentlassen' && String(data.jobAlsUeberbrueckung || '') === 'ja'
+						? 'ja'
+						: 'nein',
+				_nebenttaetigkeitsgenehmigung:
+					!isPraktik && status === 'auszubildender' && String(data.ausbildungBeiUns || '') === 'nein'
+						? 'ja'
+						: 'nein',
+				_nebenttaetigkeitsgenehmigungHaupt:
+					!isPraktik && status === 'arbeitnehmer_haupt' ? 'ja' : 'nein'
+			};
+		}
+
+		function withDerivedFlags(data) {
+			var next = Object.assign({}, data || {});
+			var code = String(next.staatsangehoerigkeit || '').trim().toUpperCase();
+			// Leer → kein Aufenthaltstitel; nur bei ausgefüllter Nicht-EU/EWR/CH (inkl. ANDERE)
+			next._nichtEuEwrCh = (code && (code === 'ANDERE' || !EU_EWR_CH[code])) ? 'ja' : 'nein';
+			var age = ageFromGebDatum(next.gebDatum);
+			next._minderjaehrig = (age != null && age < 18) ? 'ja' : 'nein';
+			next.minderjaehrig = next._minderjaehrig;
+			var profil = state && state.profil ? state.profil : '';
+			next._kinderGeburtsdaten = (profil === 'sv_pflichtig' && String(next.kinder || '') === 'ja') ? 'ja' : 'nein';
+			if (profil === 'kurzfristig') next.kinderListe = [];
+			if (profil === 'schuelerpraktikum') next.statusBeiBeginn = 'schueler';
+			if (String(next.versteuerungArt || '') === 'pauschal') {
+				next.abrechnungAls = '';
+				next.steuerkl = '';
+				next.steuerklNeben = '';
+			}
+			if (String(next.abrechnungAls || '') === 'neben') {
+				next.steuerklNeben = '6';
+				next.steuerkl = '6';
+			}
+			var matrix = statusMatrixDerivedFlags(profil, next);
+			next._studienPruefungsordnung = matrix._studienPruefungsordnung;
+			next._zusageEinschreibung = matrix._zusageEinschreibung;
+			next._nebenttaetigkeitsgenehmigung = matrix._nebenttaetigkeitsgenehmigung;
+			next._nebenttaetigkeitsgenehmigungHaupt = matrix._nebenttaetigkeitsgenehmigungHaupt;
+			return next;
+		}
+
+		function matchesShowIf(field, data) {
+			if (!field.showIfKey) return true;
+			var src = data || withDerivedFlags(payload);
+			var actual = String(src[field.showIfKey] != null ? src[field.showIfKey] : '');
+			var expected = String(field.showIfValue != null ? field.showIfValue : '');
+			if (expected.indexOf('|') >= 0) return expected.split('|').indexOf(actual) >= 0;
+			return actual === expected;
+		}
+
+		function isValidIban(iban) {
+			var cleaned = String(iban || '').replace(/\s+/g, '').toUpperCase();
+			if (cleaned.length !== 22 || cleaned.indexOf('DE') !== 0) return false;
+			if (!/^\d{2}$/.test(cleaned.substr(2, 2))) return false;
+			var rearranged = cleaned.substr(4) + cleaned.substr(0, 4);
+			var numeric = '';
+			for (var i = 0; i < rearranged.length; i++) {
+				var ch = rearranged.charAt(i);
+				var code = ch.charCodeAt(0);
+				numeric += (code >= 65 && code <= 90) ? String(code - 55) : ch;
+			}
+			var remainder = 0;
+			for (var j = 0; j < numeric.length; j++) {
+				remainder = (remainder * 10 + Number(numeric.charAt(j))) % 97;
+			}
+			return remainder === 1;
+		}
+
+		function isValidSteuerId(steuerId) {
+			var digits = String(steuerId || '').replace(/\D/g, '');
+			if (digits.length !== 11 || digits.charAt(0) === '0') return false;
+			if (/^(\d)\1+$/.test(digits)) return false;
+			var counts = {};
+			for (var i = 0; i < 10; i++) {
+				var d = digits.charAt(i);
+				counts[d] = (counts[d] || 0) + 1;
+			}
+			var freqs = Object.keys(counts).map(function (k) { return counts[k]; });
+			if (freqs.indexOf(2) < 0 || freqs.some(function (n) { return n > 2; })) return false;
+			var produkt = 10;
+			for (var i = 0; i < 10; i++) {
+				var summe = (Number(digits.charAt(i)) + produkt) % 10;
+				if (summe === 0) summe = 10;
+				produkt = (summe * 2) % 11;
+			}
+			var pruef = 11 - produkt;
+			if (pruef === 10) pruef = 0;
+			return pruef === Number(digits.charAt(10));
+		}
+
+		function isValidVersicherungsnummer(versnr, geburtsdatumInput) {
+			var cleaned = String(versnr || '').replace(/\s/g, '').toUpperCase();
+			if (!/^\d{8}[A-Z]\d{3}$/.test(cleaned)) return false;
+			if (!geburtsdatumInput) return false;
+			var inputDate = new Date(String(geburtsdatumInput));
+			if (isNaN(inputDate.getTime())) return false;
+			var dd = String(inputDate.getDate()).padStart(2, '0');
+			var mm = String(inputDate.getMonth() + 1).padStart(2, '0');
+			var yy = String(inputDate.getFullYear()).slice(-2);
+			return cleaned.substr(2, 6) === (dd + mm + yy);
+		}
+
+		function isValidBic(bic) {
+			var cleaned = String(bic || '').replace(/\s+/g, '').toUpperCase();
+			if (!cleaned) return true;
+			return /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(cleaned);
+		}
+
+		function formatOk(format, value, data) {
+			if (!String(value || '').trim()) return true;
+			if (format === 'iban') return isValidIban(value);
+			if (format === 'steuerId') return isValidSteuerId(value);
+			if (format === 'versnr') return isValidVersicherungsnummer(value, data.gebDatum);
+			if (format === 'bic') return isValidBic(value);
+			return true;
+		}
+
+		function formatMessage(format) {
+			if (format === 'iban') return 'IBAN ungültig (DE + Prüfziffer).';
+			if (format === 'steuerId') return 'Steuer-ID ungültig (11 Stellen inkl. Prüfziffer).';
+			if (format === 'versnr') return 'Versicherungsnummer ungültig oder passt nicht zum Geburtsdatum.';
+			if (format === 'bic') return 'BIC ungültig.';
+			return 'Ungültiger Wert.';
+		}
+
+		function setFieldFeedback(key, ok, msg) {
+			var input = document.getElementById('f_' + key);
+			var fb = document.getElementById('fb_' + key);
+			if (input) {
+				input.classList.toggle('invalid', !ok);
+				input.classList.toggle('valid', ok && !!String(input.value || '').trim());
+			}
+			if (fb) {
+				fb.textContent = ok ? '' : msg;
+				fb.className = 'field-feedback' + (ok ? '' : ' err');
+			}
+		}
+
+		function emptyRowFor(field) {
+			var row = {};
+			(field.itemFields || []).forEach(function (sub) { row[sub.key] = ''; });
+			return row;
+		}
+
+		function ensureRepeatableArrays() {
+			['kinderListe', 'weitereJobsListe', 'vorherigeJobsListe'].forEach(function (key) {
+				if (!Array.isArray(payload[key])) payload[key] = [];
+			});
+			if (state && state.profil === 'kurzfristig') payload.kinderListe = [];
+		}
+
+		function applySchemaDefaults() {
+			if (!state || !state.schema || !state.schema.sections) return;
+			state.schema.sections.forEach(function (sec) {
+				(sec.fields || []).forEach(function (field) {
+					if (field.defaultValue == null || field.defaultValue === '') return;
+					if (payload[field.key] != null && String(payload[field.key]) !== '') return;
+					payload[field.key] = field.defaultValue;
+				});
+			});
+		}
+
+		function inputControlHtml(id, name, type, value, options, fieldLabel) {
+			var val = value != null ? value : '';
+			if (type === 'select') {
+				var html = '<select id="' + id + '" name="' + name + '"><option value="">— bitte wählen —</option>';
+				(options || []).forEach(function (o) {
+					html += '<option value="' + o.value + '"' + (String(val) === String(o.value) ? ' selected' : '') + '>' + o.label + '</option>';
+				});
+				return html + '</select>';
+			}
+			if (type === 'radio') {
+				var r = '<div class="radio-row">';
+				(options || []).forEach(function (o, i) {
+					var rid = id + '_' + i;
+					r += '<label for="' + rid + '"><input type="radio" name="' + name + '" id="' + rid + '" value="' + o.value + '"' + (String(val) === String(o.value) ? ' checked' : '') + '> ' + o.label + '</label>';
+				});
+				return r + '</div>';
+			}
+			if (type === 'checkbox') {
+				var cbText = (fieldLabel && fieldLabel.length > 40) ? fieldLabel : 'Ja';
+				/* Legal-Text: Input + Label getrennt, damit Link-Klick Checkbox nicht toggelt */
+				if (fieldLabel && fieldLabel.length > 40) {
+					return ''
+						+ '<div class="check-row check-row-legal">'
+						+ '<input type="checkbox" id="' + id + '" name="' + name + '"' + (val ? ' checked' : '') + '>'
+						+ '<label class="check-row-text" for="' + id + '">' + cbText + '</label>'
+						+ '</div>';
+				}
+				return '<div class="check-row"><label class="check-row-text"><input type="checkbox" id="' + id + '" name="' + name + '"' + (val ? ' checked' : '') + '> ' + cbText + '</label></div>';
+			}
+			if (type === 'textarea') {
+				return '<textarea id="' + id + '" name="' + name + '">' + String(val) + '</textarea>';
+			}
+			return '<input type="' + type + '" id="' + id + '" name="' + name + '" value="' + String(val).replace(/"/g, '&quot;') + '" autocomplete="on">';
+		}
+
+		function repeatableHtml(field) {
+			ensureRepeatableArrays();
+			var rows = Array.isArray(payload[field.key]) ? payload[field.key] : [];
+			if (!rows.length && field.required) rows = [emptyRowFor(field)];
+			payload[field.key] = rows;
+			var hidden = matchesShowIf(field) ? '' : ' hidden';
+			var req = field.required ? ' *' : '';
+			var html = '<div class="field repeatable-field' + hidden + '" data-key="' + field.key + '" data-show-key="' + (field.showIfKey || '') + '" data-show-val="' + (field.showIfValue || '') + '" data-type="repeatable">';
+			html += '<label>' + field.label + req + '</label>';
+			if (field.hint) html += '<div class="hint">' + field.hint + '</div>';
+			html += '<div class="repeatable-list" id="rep_' + field.key + '">';
+			rows.forEach(function (row, idx) {
+				html += repeatableRowHtml(field, row, idx);
+			});
+			html += '</div>';
+			html += '<button type="button" class="btn btn-secondary btn-sm" data-add-rep="' + field.key + '">+ ' + (field.itemLabel || 'Eintrag') + ' hinzufügen</button>';
+			html += '</div>';
+			return html;
+		}
+
+		function repeatableRowHtml(field, row, idx) {
+			var html = '<div class="repeatable-row" data-rep-key="' + field.key + '" data-rep-idx="' + idx + '">';
+			html += '<div class="repeatable-row-head"><span class="repeatable-row-title">' + (field.itemLabel || 'Eintrag') + ' ' + (idx + 1) + '</span>';
+			html += '<button type="button" class="btn-ghost btn-sm" data-remove-rep="' + field.key + '" data-remove-idx="' + idx + '">Entfernen</button></div>';
+			html += '<div class="repeatable-grid">';
+			(field.itemFields || []).forEach(function (sub) {
+				var id = 'f_' + field.key + '_' + idx + '_' + sub.key;
+				var name = field.key + '__' + idx + '__' + sub.key;
+				html += '<div class="field nested"><label for="' + id + '">' + sub.label + (sub.required ? ' *' : '') + '</label>';
+				html += inputControlHtml(id, name, sub.type, row ? row[sub.key] : '', sub.options, sub.label);
+				html += '</div>';
+			});
+			html += '</div></div>';
+			return html;
+		}
+
+		function fieldHtml(field) {
+			if (field.type === 'repeatable') return repeatableHtml(field);
+			var val = payload[field.key] != null ? payload[field.key] : '';
+			if (field.key === 'steuerklNeben' && !val) val = '6';
+			var hidden = matchesShowIf(field) ? '' : ' hidden';
+			var req = field.required ? ' *' : '';
+			var longCheck = field.type === 'checkbox' && field.label && field.label.length > 40;
+			var html = '<div class="field' + (longCheck ? ' field-legal' : '') + hidden + '" data-key="' + field.key + '" data-show-key="' + (field.showIfKey || '') + '" data-show-val="' + (field.showIfValue || '') + '">';
+			if (!longCheck) {
+				html += '<label for="f_' + field.key + '">' + field.label + req + '</label>';
+			} else {
+				var legalTitle = field.key === 'rechtlicheErklaerung'
+					? 'Datenschutz &amp; Rechtliche Erklärung'
+					: 'Rechtliche Erklärung';
+				html += '<label class="legal-label">' + legalTitle + req + '</label>';
+			}
+			html += inputControlHtml('f_' + field.key, field.key, field.type, val, field.options, field.label);
+			if (field.hint) html += '<div class="hint">' + field.hint + '</div>';
+			if (field.format) html += '<div class="field-feedback" id="fb_' + field.key + '"></div>';
+			html += '</div>';
+			return html;
+		}
+
+		function collectPayload() {
+			var next = {};
+			state.schema.sections.forEach(function (sec) {
+				sec.fields.forEach(function (field) {
+					if (field.type === 'repeatable') {
+						var rows = [];
+						document.querySelectorAll('.repeatable-row[data-rep-key="' + field.key + '"]').forEach(function (node) {
+							var idx = node.getAttribute('data-rep-idx');
+							var row = {};
+							(field.itemFields || []).forEach(function (sub) {
+								var el = document.getElementById('f_' + field.key + '_' + idx + '_' + sub.key);
+								row[sub.key] = el ? el.value : '';
+							});
+							rows.push(row);
+						});
+						next[field.key] = rows;
+						return;
+					}
+					if (field.type === 'radio') {
+						var checked = document.querySelector('input[name="' + field.key + '"]:checked');
+						next[field.key] = checked ? checked.value : '';
+					} else if (field.type === 'checkbox') {
+						var cb = document.getElementById('f_' + field.key);
+						next[field.key] = cb ? !!cb.checked : false;
+					} else {
+						var el = document.getElementById('f_' + field.key);
+						next[field.key] = el ? el.value : '';
+					}
+				});
+			});
+			if (String(next.abrechnungAls || '') === 'neben') {
+				next.steuerkl = '6';
+				next.steuerklNeben = '6';
+			} else if (next.steuerkl) {
+				next.steuerklNeben = '';
+			}
+			payload = next;
+			return withDerivedFlags(next);
+		}
+
+		function validateFormatsLive() {
+			var data = collectPayload();
+			var allOk = true;
+			Object.keys(fieldByKey).forEach(function (key) {
+				var field = fieldByKey[key];
+				if (!field.format || field.type === 'repeatable') return;
+				if (field.showIfKey && !matchesShowIf(field, data)) return;
+				var val = data[key];
+				if (!String(val || '').trim()) {
+					setFieldFeedback(key, true, '');
+					return;
+				}
+				var ok = formatOk(field.format, val, data);
+				setFieldFeedback(key, ok, formatMessage(field.format));
+				if (!ok) allOk = false;
+			});
+			return allOk;
+		}
+
+		function clientValidateRequired() {
+			var data = collectPayload();
+			var missing = [];
+			var invalid = [];
+			var bankIbanRequiredVisible = false;
+			state.schema.sections.forEach(function (sec) {
+				if (sec.showIfKey && !matchesShowIf(sec, data)) return;
+				sec.fields.forEach(function (field) {
+					if (field.showIfKey && !matchesShowIf(field, data)) return;
+					if (field.key === 'bank' && field.required) bankIbanRequiredVisible = true;
+					if (field.type === 'repeatable') {
+						var rows = Array.isArray(data[field.key]) ? data[field.key] : [];
+						var minItems = field.minItems != null ? field.minItems : (field.required ? 1 : 0);
+						if (field.required && rows.length < minItems) {
+							missing.push(field.label);
+							return;
+						}
+						rows.forEach(function (row, idx) {
+							(field.itemFields || []).forEach(function (sub) {
+								var val = row && row[sub.key];
+								if (sub.required && (val === undefined || val === null || String(val).trim() === '')) {
+									missing.push((field.itemLabel || 'Eintrag') + ' ' + (idx + 1) + ': ' + sub.label);
+								}
+							});
+						});
+						return;
+					}
+					var val = data[field.key];
+					var empty = val === undefined || val === null || String(val).trim() === '' || val === false;
+					if (field.required && empty) {
+						missing.push(field.label);
+						return;
+					}
+					if (!empty && field.format && !formatOk(field.format, String(val), data)) {
+						invalid.push(field.label);
+						setFieldFeedback(field.key, false, formatMessage(field.format));
+					}
+				});
+			});
+			var bankname = String(data.bankname || '').trim();
+			var bic = String(data.bic || '').trim();
+			if (bankIbanRequiredVisible && !bankname && !bic) {
+				missing.push('Kreditinstitut / Bankname oder BIC');
+			}
+			return { ok: missing.length === 0 && invalid.length === 0, missing: missing, invalid: invalid };
+		}
+
+		function applyEmailDefault(data) {
+			var next = Object.assign({}, data);
+			if (!String(next.email || '').trim()) next.email = DEFAULT_EMAIL;
+			return next;
+		}
+
+		function uploadHasKey(key) {
+			return (uploadIds || []).some(function (u) { return u && u.key === key; });
+		}
+
+		function visibleNachweise() {
+			var data = withDerivedFlags(payload);
+			return (state.schema.nachweise || []).filter(function (n) {
+				return matchesShowIf(n, data);
+			});
+		}
+
+		function refreshNachweise() {
+			var list = visibleNachweise();
+			var sec = document.getElementById('nachweisSection');
+			if (!list.length) {
+				sec.style.display = 'none';
+				return;
+			}
+			sec.style.display = 'block';
+			var nl = document.getElementById('nachweisList');
+			nl.innerHTML = list.map(function (n) {
+				var attached = uploadHasKey(n.key);
+				var chip = attached
+					? '<span class="upload-chip upload-chip-ok">Datei angehängt</span>'
+					: '<span class="upload-chip upload-chip-missing">fehlt noch</span>';
+				return (
+					'<div class="upload-card" data-nachweis-wrap="' + n.key + '">' +
+						'<div class="upload-card-top">' +
+							'<div><p class="upload-card-title">' + n.label + '</p>' +
+							(n.hint ? '<p class="hint">' + n.hint + '</p>' : '') + '</div>' +
+							chip +
+						'</div>' +
+						'<label class="upload-drop" for="up_' + n.key + '">' +
+							'<input type="file" id="up_' + n.key + '" data-nachweis="' + n.key + '" accept="image/*,.pdf" hidden>' +
+							'<span class="upload-drop-label">Datei wählen oder hier ablegen</span>' +
+							'<span class="upload-drop-sub">PDF oder Bild</span>' +
+						'</label>' +
+					'</div>'
+				);
+			}).join('');
+			nl.querySelectorAll('input[type=file]').forEach(function (input) {
+				input.addEventListener('change', onUpload);
+			});
+			nl.querySelectorAll('.upload-drop').forEach(function (zone) {
+				zone.addEventListener('dragover', function (e) { e.preventDefault(); zone.classList.add('dragover'); });
+				zone.addEventListener('dragleave', function () { zone.classList.remove('dragover'); });
+				zone.addEventListener('drop', function (e) {
+					e.preventDefault();
+					zone.classList.remove('dragover');
+					var input = zone.querySelector('input[type=file]');
+					if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0] && input) {
+						input.files = e.dataTransfer.files;
+						onUpload({ target: input });
+					}
+				});
+			});
+			updateMissingNachweisSummary();
+		}
+
+		function updateMissingNachweisSummary() {
+			var missing = visibleNachweise().filter(function (n) { return !uploadHasKey(n.key); }).map(function (n) { return n.label; });
+			var el = document.getElementById('nachweisMissingSummary');
+			var cb = document.getElementById('missingNachweis');
+			if (!missing.length) {
+				el.style.display = 'none';
+				el.textContent = '';
+				cb.checked = false;
+				return;
+			}
+			el.style.display = 'block';
+			el.textContent = 'Noch fehlend: ' + missing.join(', ');
+			cb.checked = true;
+		}
+
+		function refreshVisibility() {
+			collectPayload();
+			var data = withDerivedFlags(payload);
+			document.querySelectorAll('.section[data-section-show-key]').forEach(function (node) {
+				var key = node.getAttribute('data-section-show-key');
+				if (!key) {
+					node.classList.remove('hidden');
+					node.style.display = '';
+					return;
+				}
+				var expected = node.getAttribute('data-section-show-val') || '';
+				var actual = String(data[key] != null ? data[key] : '');
+				var ok = expected.indexOf('|') >= 0 ? expected.split('|').indexOf(actual) >= 0 : actual === expected;
+				node.classList.toggle('hidden', !ok);
+				node.style.display = ok ? '' : 'none';
+			});
+			document.querySelectorAll('.field[data-show-key]').forEach(function (node) {
+				var key = node.getAttribute('data-show-key');
+				if (!key) {
+					node.classList.remove('hidden');
+					return;
+				}
+				var expected = node.getAttribute('data-show-val') || '';
+				var actual = String(data[key] != null ? data[key] : '');
+				var ok = expected.indexOf('|') >= 0 ? expected.split('|').indexOf(actual) >= 0 : actual === expected;
+				node.classList.toggle('hidden', !ok);
+			});
+			var g = document.getElementById('guardianSigBlock');
+			var gHint = document.getElementById('guardianSigHint');
+			var flags = withDerivedFlags(payload);
+			var showGuardian =
+				flags._minderjaehrig === 'ja' &&
+				(!!state.schema.needsGuardianSignature || !!state.schema.offerGuardianSignature);
+			g.style.display = showGuardian ? 'block' : 'none';
+			if (gHint) {
+				gHint.textContent = state.schema.needsGuardianSignature
+					? 'Unterschrift gesetzliche Vertretung'
+					: 'Unterschrift gesetzliche Vertretung (optional — Absenden auch ohne möglich)';
+			}
+			var sigIntro = document.getElementById('sigIntroHint');
+			if (sigIntro) {
+				if (state.schema.offerGuardianSignature && !state.schema.needsGuardianSignature) {
+					sigIntro.textContent = 'Zeichnen oder Bild hochladen. Vertreter-Unterschrift bei Minderjährigkeit optional.';
+				} else {
+					sigIntro.textContent = 'Zeichnen oder Bild hochladen. Bei Minderjährigkeit (< 18) zusätzlich gesetzliche Vertretung.';
+				}
+			}
+			var rv = document.getElementById('rvSection');
+			if (state.schema.needsRvMerkblatt) {
+				rv.style.display = payload.rvBefreiung === 'ja' ? 'block' : 'none';
+			} else {
+				rv.style.display = 'none';
+			}
+			var nebenSelect = document.getElementById('f_steuerklNeben');
+			if (nebenSelect && payload.abrechnungAls === 'neben') nebenSelect.value = '6';
+			refreshNachweise();
+			validateFormatsLive();
+		}
+
+		function rebindRepeatable(field) {
+			var wrap = document.querySelector('.field[data-key="' + field.key + '"]');
+			if (!wrap) return;
+			var list = wrap.querySelector('.repeatable-list');
+			var rows = Array.isArray(payload[field.key]) ? payload[field.key] : [];
+			list.innerHTML = rows.map(function (row, idx) { return repeatableRowHtml(field, row, idx); }).join('');
+		}
+
+		var dsgvoModalReturnFocus = null;
+		var dsgvoModalKeyHandler = null;
+
+		function dsgvoHinweisHtml() {
+			return ''
+				+ '<div class="dsgvo-modal" id="dsgvoModal" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="dsgvoModalTitle">'
+				+ '<div class="dsgvo-modal__backdrop" data-dsgvo-close="1"></div>'
+				+ '<div class="dsgvo-modal__panel" role="document">'
+				+ '<button type="button" class="dsgvo-modal__close" data-dsgvo-close="1" aria-label="Schließen">&times;</button>'
+				+ '<div class="dsgvo-modal__body">'
+				+ '<h3 id="dsgvoModalTitle" tabindex="-1">Datenschutzinformationen für Beschäftigte (gem. Art. 13 DSGVO)</h3>'
+				+ '<p><strong>1. Zwecke und Rechtsgrundlage der Verarbeitung</strong><br>'
+				+ 'Wir erheben Ihre personenbezogenen Daten aus diesem Fragebogen ausschließlich für die Begründung, Durchführung und Beendigung Ihres Beschäftigungsverhältnisses. Rechtsgrundlage hierfür ist Art. 6 Abs. 1 lit. b DSGVO i.V.m. § 26 Abs. 1 BDSG.</p>'
+				+ '<p><strong>2. Verarbeitung besonderer Datenkategorien (Art. 9 DSGVO)</strong><br>'
+				+ 'Sofern Sie Angaben zu Ihrer Konfession (für den Abzug von Kirchensteuer) oder zu einer bestehenden Schwerbehinderung (für gesetzliche Ausgleichsabgaben und Zusatzurlaub) machen, handelt es sich um besonders schützenswerte Daten nach Art. 9 Abs. 1 DSGVO. Wir verarbeiten diese Daten ausschließlich zur Ausübung von Rechten und Erfüllung rechtlicher Pflichten aus dem Arbeitsrecht, dem Recht der sozialen Sicherheit und dem Steuerrecht. Rechtsgrundlage hierfür ist Art. 9 Abs. 2 lit. b DSGVO i.V.m. § 26 Abs. 3 BDSG.</p>'
+				+ '<p><strong>3. Speicherdauer und Löschfristen (Staging-Prozess)</strong><br>'
+				+ 'Aus Gründen der Datensicherheit und um Datenverluste zu vermeiden, nutzen wir für diesen digitalen Personalfragebogen einen temporären Zwischenspeicher (Staging). '
+				+ 'Sobald Ihre Daten und hochgeladenen Dokumente erfolgreich in unser finales Lohnabrechnungs- und Personalverwaltungssystem übertragen wurden, werden sie in dem für dieses Formular genutzten temporären Zwischenspeicher nach einer Karenzzeit von <strong>spätestens 14 Tagen restlos und unwiderruflich gelöscht</strong>.<br>'
+				+ 'Im finalen HR-System werden Ihre Daten nach den gesetzlichen Aufbewahrungsfristen (in der Regel 6 bis 10 Jahre nach Beendigung des Beschäftigungsverhältnisses gemäß HGB und AO) gelöscht.</p>'
+				+ '<p><strong>4. Ihre Rechte</strong><br>'
+				+ 'Sie haben jederzeit das Recht auf Auskunft, Berichtigung, Löschung (sofern keine gesetzlichen Aufbewahrungsfristen entgegenstehen) und Einschränkung der Verarbeitung Ihrer Daten. '
+				+ '<strong>Zudem steht Ihnen ein Beschwerderecht bei der zuständigen Datenschutzaufsichtsbehörde zu.</strong> '
+				+ 'Für Datenschutzanfragen wenden Sie sich bitte an die HR-Abteilung des Luzernenhofs.</p>'
+				+ '</div></div></div>';
+		}
+
+		function mountDsgvoModal() {
+			var old = document.getElementById('dsgvoModal');
+			if (old) old.parentNode.removeChild(old);
+			document.body.insertAdjacentHTML('beforeend', dsgvoHinweisHtml());
+			var modal = document.getElementById('dsgvoModal');
+			if (!modal) return;
+			modal.addEventListener('click', function (ev) {
+				if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-dsgvo-close')) {
+					closeDsgvoHinweis();
+				}
+			});
+		}
+
+		function getDsgvoFocusable(modal) {
+			var title = modal.querySelector('#dsgvoModalTitle');
+			var closeBtn = modal.querySelector('.dsgvo-modal__close');
+			var list = [];
+			if (title) list.push(title);
+			if (closeBtn) list.push(closeBtn);
+			return list;
+		}
+
+		function openDsgvoHinweis(ev) {
+			if (ev) {
+				ev.preventDefault();
+				ev.stopPropagation();
+			}
+			var modal = document.getElementById('dsgvoModal');
+			if (!modal) return;
+			dsgvoModalReturnFocus = (ev && ev.target && ev.target.closest)
+				? ev.target.closest('a.link-modal')
+				: document.activeElement;
+			modal.hidden = false;
+			modal.removeAttribute('hidden');
+			modal.setAttribute('aria-hidden', 'false');
+			document.body.classList.add('dsgvo-modal-open');
+			var title = document.getElementById('dsgvoModalTitle');
+			window.setTimeout(function () {
+				if (title && typeof title.focus === 'function') title.focus();
+			}, 0);
+			if (dsgvoModalKeyHandler) {
+				document.removeEventListener('keydown', dsgvoModalKeyHandler);
+			}
+			dsgvoModalKeyHandler = function (e) {
+				if (e.key === 'Escape' || e.keyCode === 27) {
+					e.preventDefault();
+					closeDsgvoHinweis();
+					return;
+				}
+				if (e.key !== 'Tab' && e.keyCode !== 9) return;
+				var focusables = getDsgvoFocusable(modal);
+				if (!focusables.length) {
+					e.preventDefault();
+					return;
+				}
+				var first = focusables[0];
+				var last = focusables[focusables.length - 1];
+				var active = document.activeElement;
+				var inModal = active && modal.contains(active);
+				if (e.shiftKey) {
+					if (!inModal || active === first) {
+						e.preventDefault();
+						last.focus();
+					}
+				} else if (!inModal || active === last) {
+					e.preventDefault();
+					first.focus();
+				}
+			};
+			document.addEventListener('keydown', dsgvoModalKeyHandler);
+		}
+
+		function closeDsgvoHinweis() {
+			var modal = document.getElementById('dsgvoModal');
+			if (!modal || modal.getAttribute('aria-hidden') === 'true') return;
+			modal.hidden = true;
+			modal.setAttribute('hidden', '');
+			modal.setAttribute('aria-hidden', 'true');
+			document.body.classList.remove('dsgvo-modal-open');
+			if (dsgvoModalKeyHandler) {
+				document.removeEventListener('keydown', dsgvoModalKeyHandler);
+				dsgvoModalKeyHandler = null;
+			}
+			var back = dsgvoModalReturnFocus;
+			dsgvoModalReturnFocus = null;
+			if (back && typeof back.focus === 'function') {
+				window.setTimeout(function () { back.focus(); }, 0);
+			}
+		}
+
+		function onRootClick(ev) {
+			var linkModal = ev.target.closest && ev.target.closest('a.link-modal');
+			if (linkModal) {
+				openDsgvoHinweis(ev);
+				return;
+			}
+			var add = ev.target.getAttribute && ev.target.getAttribute('data-add-rep');
+			if (add) {
+				collectPayload();
+				if (!Array.isArray(payload[add])) payload[add] = [];
+				payload[add].push(emptyRowFor(fieldByKey[add]));
+				rebindRepeatable(fieldByKey[add]);
+				refreshVisibility();
+				return;
+			}
+			var remKey = ev.target.getAttribute && ev.target.getAttribute('data-remove-rep');
+			if (remKey != null) {
+				var remIdx = Number(ev.target.getAttribute('data-remove-idx'));
+				collectPayload();
+				if (!Array.isArray(payload[remKey])) payload[remKey] = [];
+				payload[remKey].splice(remIdx, 1);
+				if (!payload[remKey].length && fieldByKey[remKey] && fieldByKey[remKey].required) {
+					payload[remKey].push(emptyRowFor(fieldByKey[remKey]));
+				}
+				rebindRepeatable(fieldByKey[remKey]);
+				refreshVisibility();
+			}
+		}
+
+		function render() {
+			document.getElementById('formTitle').textContent = state.schema.title;
+			document.getElementById('formSub').textContent = 'Status: ' + state.status + ' · Speichern und später fortsetzen möglich.';
+			var badge = document.getElementById('profilBadge');
+			var profilText = state.schema.profilLabel || state.profil || '';
+			if (profilText) {
+				badge.style.display = 'inline-flex';
+				badge.textContent = 'Beschäftigungsart (von HR): ' + profilText;
+			} else {
+				badge.style.display = 'none';
+			}
+			fieldByKey = {};
+			var root = document.getElementById('formRoot');
+			var html = '';
+			state.schema.sections.forEach(function (sec) {
+				var isAbschluss = sec.id === 'abschluss';
+				var secShowAttrs = '';
+				if (sec.showIfKey) {
+					secShowAttrs =
+						' data-section-show-key="' + sec.showIfKey + '"' +
+						' data-section-show-val="' + (sec.showIfValue != null ? sec.showIfValue : '') + '"';
+				}
+				html += '<div class="section" data-section="' + sec.id + '"' + secShowAttrs + '><h2>' + sec.title + '</h2>';
+				if (sec.hint) html += '<p class="hint section-hint">' + sec.hint + '</p>';
+				sec.fields.forEach(function (f) {
+					fieldByKey[f.key] = f;
+					html += fieldHtml(f);
+				});
+				if (isAbschluss) {
+					html += '<p class="hint">Unterschrift folgt unten (zeichnen oder Bild).</p>';
+				}
+				html += '</div>';
+			});
+			root.innerHTML = html;
+			mountDsgvoModal();
+			root.addEventListener('change', refreshVisibility);
+			root.addEventListener('input', function () { validateFormatsLive(); });
+			root.addEventListener('click', onRootClick);
+			root.addEventListener('mousedown', function (ev) {
+				var linkModal = ev.target.closest && ev.target.closest('a.link-modal');
+				if (linkModal) {
+					ev.preventDefault();
+					ev.stopPropagation();
+				}
+			});
+			if (state.rvMerkblatt) {
+				document.getElementById('rvMerkblatt').textContent = state.rvMerkblatt;
+			}
+			refreshVisibility();
+		}
+
+		function onUpload(ev) {
+			var file = ev.target.files && ev.target.files[0];
+			if (!file) return;
+			var key = ev.target.getAttribute('data-nachweis');
+			var reader = new FileReader();
+			reader.onload = function () {
+				var dataUrl = reader.result;
+				var parts = String(dataUrl).split(',');
+				var meta = parts[0].match(/data:([^;]+);base64/);
+				var mime = meta ? meta[1] : file.type;
+				var b64 = parts[1];
+				runServer('Upload…', {
+					success: function (res) {
+						if (res && res.ok) {
+							uploadIds.push({ key: key, fileId: res.fileId, name: file.name });
+							showBanner('Nachweis gespeichert.', 'ok');
+							refreshNachweise();
+						} else showBanner('Upload fehlgeschlagen.', 'err');
+					},
+					failure: function () { showBanner('Upload-Fehler.', 'err'); },
+					call: function (runner) { runner.uploadNachweis(TOKEN, file.name, mime, b64, key); }
+				});
+			};
+			reader.readAsDataURL(file);
+		}
+
+		function setupSignature(canvasId) {
+			var canvas = document.getElementById(canvasId);
+			var ctx = canvas.getContext('2d');
+			var drawing = false;
+			var last = null;
+			var cssH = 160;
+
+			function resize() {
+				var ratio = Math.max(window.devicePixelRatio || 1, 1);
+				var cssW = canvas.clientWidth || canvas.parentElement.clientWidth || 640;
+				canvas.style.width = cssW + 'px';
+				canvas.style.height = cssH + 'px';
+				canvas.width = Math.round(cssW * ratio);
+				canvas.height = Math.round(cssH * ratio);
+				ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+				ctx.strokeStyle = '#1b1c19';
+				ctx.lineWidth = 2;
+				ctx.lineCap = 'round';
+				ctx.lineJoin = 'round';
+			}
+
+			function pointerPos(e) {
+				var r = canvas.getBoundingClientRect();
+				var t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
+				var scaleX = (canvas.clientWidth || r.width) / r.width;
+				var scaleY = (canvas.clientHeight || r.height) / r.height;
+				return {
+					x: (t.clientX - r.left) * scaleX,
+					y: (t.clientY - r.top) * scaleY
+				};
+			}
+
+			function start(e) {
+				e.preventDefault();
+				drawing = true;
+				last = pointerPos(e);
+				ctx.beginPath();
+				ctx.moveTo(last.x, last.y);
+			}
+
+			function move(e) {
+				if (!drawing) return;
+				e.preventDefault();
+				var p = pointerPos(e);
+				ctx.beginPath();
+				ctx.moveTo(last.x, last.y);
+				ctx.lineTo(p.x, p.y);
+				ctx.stroke();
+				last = p;
+			}
+
+			function end(e) {
+				if (e) e.preventDefault();
+				drawing = false;
+				last = null;
+			}
+
+			canvas.style.touchAction = 'none';
+			canvas.style.msTouchAction = 'none';
+			resize();
+
+			canvas.addEventListener('mousedown', start);
+			canvas.addEventListener('mousemove', move);
+			canvas.addEventListener('mouseup', end);
+			canvas.addEventListener('mouseleave', end);
+			canvas.addEventListener('touchstart', start, { passive: false });
+			canvas.addEventListener('touchmove', move, { passive: false });
+			canvas.addEventListener('touchend', end, { passive: false });
+			canvas.addEventListener('touchcancel', end, { passive: false });
+
+			var api = {
+				clear: function () {
+					resize();
+					ctx.clearRect(0, 0, canvas.width, canvas.height);
+				},
+				isEmpty: function () {
+					var data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+					for (var i = 3; i < data.length; i += 4) if (data[i] !== 0) return false;
+					return true;
+				},
+				toDataUrl: function () { return canvas.toDataURL('image/png'); },
+				resize: resize
+			};
+			window.addEventListener('resize', function () {
+				if (api.isEmpty()) resize();
+			});
+			return api;
+		}
+
+		var SIG_ACCEPT = {
+			'image/png': 1,
+			'image/jpeg': 1,
+			'image/jpg': 1,
+			'image/webp': 1
+		};
+		var SIG_MAX_EDGE = 1600;
+
+		function isAllowedSigFile(file) {
+			if (!file) return false;
+			var mime = String(file.type || '').toLowerCase();
+			if (SIG_ACCEPT[mime]) return true;
+			var name = String(file.name || '').toLowerCase();
+			return /\.(png|jpe?g|webp)$/.test(name);
+		}
+
+		function imageFileToPngDataUrl(file, done) {
+			var reader = new FileReader();
+			reader.onerror = function () { done(new Error('read')); };
+			reader.onload = function () {
+				var img = new Image();
+				img.onload = function () {
+					var w = img.naturalWidth || img.width;
+					var h = img.naturalHeight || img.height;
+					if (!w || !h) {
+						done(new Error('size'));
+						return;
+					}
+					var scale = Math.min(1, SIG_MAX_EDGE / Math.max(w, h));
+					var cw = Math.max(1, Math.round(w * scale));
+					var ch = Math.max(1, Math.round(h * scale));
+					var c = document.createElement('canvas');
+					c.width = cw;
+					c.height = ch;
+					var ctx = c.getContext('2d');
+					ctx.fillStyle = '#ffffff';
+					ctx.fillRect(0, 0, cw, ch);
+					ctx.drawImage(img, 0, 0, cw, ch);
+					done(null, c.toDataURL('image/png'));
+				};
+				img.onerror = function () { done(new Error('decode')); };
+				img.src = reader.result;
+			};
+			reader.readAsDataURL(file);
+		}
+
+		function setupSigUnit(opts) {
+			var root = document.getElementById(opts.rootId);
+			var canvasApi = setupSignature(opts.canvasId);
+			var fileInput = document.getElementById(opts.fileId);
+			var drop = document.getElementById(opts.dropId);
+			var previewWrap = document.getElementById(opts.previewWrapId);
+			var previewImg = document.getElementById(opts.previewId);
+			var mode = 'draw';
+			var uploadDataUrl = '';
+
+			function setMode(next) {
+				mode = next === 'upload' ? 'upload' : 'draw';
+				root.querySelectorAll('.sig-mode-tab').forEach(function (tab) {
+					var active = tab.getAttribute('data-mode') === mode;
+					tab.classList.toggle('is-active', active);
+					tab.setAttribute('aria-selected', active ? 'true' : 'false');
+				});
+				root.querySelectorAll('.sig-pane').forEach(function (pane) {
+					var show = pane.getAttribute('data-pane') === mode;
+					pane.classList.toggle('is-active', show);
+					if (show) pane.removeAttribute('hidden');
+					else pane.setAttribute('hidden', '');
+				});
+				if (mode === 'draw') {
+					setTimeout(function () { canvasApi.resize(); }, 30);
+				}
+			}
+
+			function clearUpload() {
+				uploadDataUrl = '';
+				previewImg.removeAttribute('src');
+				previewWrap.hidden = true;
+				drop.hidden = false;
+				fileInput.value = '';
+			}
+
+			function showPreview(dataUrl) {
+				uploadDataUrl = dataUrl;
+				previewImg.src = dataUrl;
+				previewWrap.hidden = false;
+				drop.hidden = true;
+			}
+
+			function applyFile(file) {
+				if (!file) return;
+				if (!isAllowedSigFile(file)) {
+					showBanner('Nur PNG, JPEG oder WebP als Unterschrift.', 'err');
+					fileInput.value = '';
+					return;
+				}
+				imageFileToPngDataUrl(file, function (err, dataUrl) {
+					if (err || !dataUrl) {
+						showBanner('Unterschrift-Bild konnte nicht geladen werden.', 'err');
+						fileInput.value = '';
+						return;
+					}
+					showPreview(dataUrl);
+					setMode('upload');
+				});
+			}
+
+			root.querySelectorAll('.sig-mode-tab').forEach(function (tab) {
+				tab.addEventListener('click', function () {
+					setMode(tab.getAttribute('data-mode'));
+				});
+			});
+
+			fileInput.addEventListener('change', function () {
+				applyFile(fileInput.files && fileInput.files[0]);
+			});
+
+			['dragover', 'dragleave', 'drop'].forEach(function (evtName) {
+				drop.addEventListener(evtName, function (e) {
+					e.preventDefault();
+					if (evtName === 'dragover') drop.classList.add('dragover');
+					else drop.classList.remove('dragover');
+					if (evtName === 'drop' && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+						applyFile(e.dataTransfer.files[0]);
+					}
+				});
+			});
+
+			document.getElementById(opts.clearDrawId).onclick = function () { canvasApi.clear(); };
+			document.getElementById(opts.clearUploadId).onclick = function () { clearUpload(); };
+
+			return {
+				resize: function () { canvasApi.resize(); },
+				clearAll: function () {
+					canvasApi.clear();
+					clearUpload();
+					setMode('draw');
+				},
+				hasSignature: function () {
+					return !!uploadDataUrl || !canvasApi.isEmpty();
+				},
+				toDataUrl: function () {
+					if (mode === 'upload' && uploadDataUrl) return uploadDataUrl;
+					if (!canvasApi.isEmpty()) return canvasApi.toDataUrl();
+					return uploadDataUrl || '';
+				}
+			};
+		}
+
+		var sig = setupSigUnit({
+			rootId: 'sigUnitMain',
+			canvasId: 'sigCanvas',
+			fileId: 'sigFileMain',
+			dropId: 'sigDropMain',
+			previewWrapId: 'sigPreviewWrapMain',
+			previewId: 'sigPreviewMain',
+			clearDrawId: 'clearSig',
+			clearUploadId: 'clearSigUpload'
+		});
+		var sigG = setupSigUnit({
+			rootId: 'sigUnitGuardian',
+			canvasId: 'sigGuardian',
+			fileId: 'sigFileGuardian',
+			dropId: 'sigDropGuardian',
+			previewWrapId: 'sigPreviewWrapGuardian',
+			previewId: 'sigPreviewGuardian',
+			clearDrawId: 'clearSigG',
+			clearUploadId: 'clearSigGUpload'
+		});
+
+		document.getElementById('btnDraft').onclick = function () {
+			collectPayload();
+			payload = applyEmailDefault(payload);
+			var emailEl = document.getElementById('f_email');
+			if (emailEl && !String(emailEl.value || '').trim()) emailEl.value = DEFAULT_EMAIL;
+			runServer('Speichere Entwurf…', {
+				success: function (res) {
+					if (res && res.ok) {
+						if (res.payload) payload = res.payload;
+						showBanner('Entwurf gespeichert.', 'ok');
+					} else showBanner('Speichern fehlgeschlagen.', 'err');
+				},
+				failure: function () { showBanner('Fehler beim Speichern.', 'err'); },
+				call: function (runner) { runner.saveDraft(TOKEN, payload); }
+			});
+		};
+
+		document.getElementById('btnSubmit').onclick = function () {
+			collectPayload();
+			var check = clientValidateRequired();
+			if (!check.ok) {
+				var parts = [];
+				if (check.missing.length) parts.push('Pflichtfelder fehlen: ' + check.missing.join(', '));
+				if (check.invalid.length) parts.push('Ungültig: ' + check.invalid.join(', '));
+				showBanner(parts.join(' · '), 'err');
+				return;
+			}
+			payload = applyEmailDefault(payload);
+			var emailEl = document.getElementById('f_email');
+			if (emailEl && !String(emailEl.value || '').trim()) emailEl.value = DEFAULT_EMAIL;
+			if (!sig.hasSignature()) {
+				showBanner('Bitte unterschreiben (zeichnen oder Bild hochladen).', 'err');
+				return;
+			}
+			var gUrl = '';
+			var flagsSubmit = withDerivedFlags(payload);
+			if (state.schema.needsGuardianSignature && flagsSubmit._minderjaehrig === 'ja') {
+				if (!sigG.hasSignature()) {
+					showBanner('Unterschrift der gesetzlichen Vertretung fehlt (Alter unter 18).', 'err');
+					return;
+				}
+				gUrl = sigG.toDataUrl();
+			} else if (
+				state.schema.offerGuardianSignature &&
+				flagsSubmit._minderjaehrig === 'ja' &&
+				sigG.hasSignature()
+			) {
+				gUrl = sigG.toDataUrl();
+			}
+			var stillMissing = visibleNachweise().filter(function (n) { return !uploadHasKey(n.key); });
+			if (stillMissing.length && !document.getElementById('missingNachweis').checked) {
+				document.getElementById('missingNachweis').checked = true;
+				updateMissingNachweisSummary();
+				showBanner('Nachweise fehlen noch (' + stillMissing.map(function (n) { return n.label; }).join(', ') + '). Absenden mit „später nachreichen“ möglich — Checkbox ist gesetzt. Nochmal Absenden zum Bestätigen.', 'info');
+				return;
+			}
+			var missing = document.getElementById('missingNachweis').checked;
+			var sigUrl = sig.toDataUrl();
+			runServer('Sende…', {
+				success: function (res) {
+					if (res && res.ok) {
+						var msg = 'Danke — Angaben eingegangen. Du kannst dieses Fenster schließen.';
+						if (res.missingNachweise && res.missingNachweise.length) {
+							msg += ' Noch nachzureichen: ' + res.missingNachweise.join(', ') + '.';
+						}
+						showBanner(msg, 'ok');
+						document.getElementById('btnSubmit').disabled = true;
+						document.getElementById('btnDraft').disabled = true;
+					} else if (res && res.error === 'pflichtfelder') {
+						showBanner('Pflichtfelder fehlen: ' + (res.missing || []).join(', '), 'err');
+					} else if (res && res.error === 'ungueltig_format') {
+						showBanner('Ungültige Angaben: ' + (res.invalid || []).join(', '), 'err');
+					} else {
+						showBanner('Absenden fehlgeschlagen (' + (res && res.error) + ').', 'err');
+					}
+				},
+				failure: function () { showBanner('Serverfehler beim Absenden.', 'err'); },
+				call: function (runner) { runner.submitForm(TOKEN, payload, sigUrl, gUrl, missing); }
+			});
+		};
+
+		runServer('Lade Formular…', {
+			success: function (res) {
+				if (!res || !res.ok) {
+					showBanner('Link ungültig oder abgelaufen.', 'err');
+					document.getElementById('btnSubmit').disabled = true;
+					document.getElementById('btnDraft').disabled = true;
+					return;
+				}
+				state = res;
+				payload = res.payload || {};
+				uploadIds = res.uploadIds || [];
+				ensureRepeatableArrays();
+				applySchemaDefaults();
+				render();
+				setTimeout(function () {
+					sig.resize();
+					sigG.resize();
+				}, 50);
+			},
+			failure: function () { showBanner('Laden fehlgeschlagen.', 'err'); },
+			call: function (runner) { runner.getFormState(TOKEN); }
+		});
+	</script>
+</body>
+</html>

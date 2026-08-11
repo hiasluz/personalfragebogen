@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<base target="_top">
+	<title>HR — Personalfragebogen</title>
+	<?!= include('Styles'); ?>
+</head>
+<body>
+	<div class="page page--hr" id="app">
+		<header class="header-brand">
+			<?!= include('Logo'); ?>
+			<p class="brand">Luzernenhof</p>
+		</header>
+		<h1 class="headline">Personalfragebogen — HR</h1>
+		<p class="sub">Angemeldet: <?= hrEmail ?></p>
+		<div id="banner" class="banner banner-info" style="display:none"></div>
+
+		<div class="section invite-form">
+			<h2>Neue Einladung</h2>
+			<div class="field-grid">
+				<div class="field">
+					<label for="invEmail">E-Mail</label>
+					<input type="email" id="invEmail" required>
+				</div>
+				<div class="field">
+					<label for="invProfil">Einladungsprofil</label>
+					<select id="invProfil">
+						<option value="sv_pflichtig">SV-pflichtig</option>
+						<option value="geringfuegig">Minijob / geringfügig</option>
+						<option value="kurzfristig">Kurzfristig</option>
+						<option value="schuelerpraktikum">Schülerpraktikum</option>
+					</select>
+				</div>
+				<div class="field">
+					<label for="invName">Anzeigename (optional)</label>
+					<input type="text" id="invName">
+				</div>
+				<div class="field">
+					<label for="invNote">Notiz (optional)</label>
+					<input type="text" id="invNote">
+				</div>
+			</div>
+			<div class="actions">
+				<button type="button" class="btn btn-primary" id="btnInvite">Einladung senden</button>
+			</div>
+			<div id="createLinkBox" class="link-box" style="display:none"></div>
+		</div>
+
+		<div class="section">
+			<h2>Einladungen</h2>
+			<div class="actions" style="margin-top:0;margin-bottom:12px">
+				<button type="button" class="btn btn-secondary" id="btnRefresh">Aktualisieren</button>
+			</div>
+			<div class="table-wrap">
+				<table class="hr-table">
+					<thead>
+						<tr>
+							<th>E-Mail</th>
+							<th>Profil</th>
+							<th>Status</th>
+							<th>Ablauf</th>
+							<th>Aktionen</th>
+						</tr>
+					</thead>
+					<tbody id="inviteBody"></tbody>
+				</table>
+			</div>
+		</div>
+
+		<div class="section" id="detailSection" style="display:none">
+			<h2>Detail</h2>
+			<div id="detailMeta" class="detail-meta"></div>
+			<p class="hint" id="detailLinkHint"></p>
+			<div id="detailLinkBox" class="link-box" style="display:none"></div>
+			<div class="actions" id="detailActions"></div>
+			<details style="margin-top:16px">
+				<summary class="hint" style="cursor:pointer">Rohdaten / Payload</summary>
+				<pre id="detailPre" style="white-space:pre-wrap;font-size:13px;background:var(--surface-low);padding:12px;border-radius:8px;overflow:auto;max-height:360px;margin-top:8px"></pre>
+			</details>
+		</div>
+	</div>
+	<?!= include('ClientBusy'); ?>
+	<script>
+		var activeDetailId = '';
+		var lastListById = {};
+
+		function showBanner(msg, type) {
+			var el = document.getElementById('banner');
+			if (!msg) {
+				el.style.display = 'none';
+				el.textContent = '';
+				return;
+			}
+			el.style.display = 'block';
+			el.className = 'banner banner-' + (type || 'info');
+			el.textContent = msg;
+		}
+
+		function formatDate(iso) {
+			if (!iso) return '—';
+			try { return new Date(iso).toLocaleString('de-DE'); } catch (e) { return iso; }
+		}
+
+		function escapeAttr(s) {
+			return String(s || '')
+				.replace(/&/g, '&amp;')
+				.replace(/"/g, '&quot;')
+				.replace(/</g, '&lt;')
+				.replace(/>/g, '&gt;');
+		}
+
+		function showLinkBox(el, link, title) {
+			if (!el) return;
+			el.style.display = 'block';
+			el.innerHTML =
+				'<p class="link-box-title">' + (title || 'Magic Link (einmalig sichtbar)') + '</p>' +
+				'<input type="text" class="link-box-input" id="magicLinkInput" readonly value="' + escapeAttr(link) + '">' +
+				'<p class="link-box-url"><a href="' + escapeAttr(link) + '" target="_blank" rel="noopener">Formular im neuen Tab öffnen</a></p>' +
+				'<button type="button" class="btn btn-secondary" id="btnCopyLink">Link kopieren</button>';
+			var input = el.querySelector('#magicLinkInput');
+			if (input) {
+				input.onclick = function () { input.select(); };
+				input.focus();
+				input.select();
+			}
+			var copyBtn = el.querySelector('#btnCopyLink');
+			if (copyBtn) {
+				copyBtn.onclick = function () {
+					if (navigator.clipboard && navigator.clipboard.writeText) {
+						navigator.clipboard.writeText(link).then(function () {
+							showBanner('Link kopiert.', 'ok');
+						}).catch(function () {
+							if (input) input.select();
+							showBanner('Kopieren fehlgeschlagen — Textfeld markieren und Strg+C.', 'err');
+						});
+					} else {
+						if (input) input.select();
+						showBanner('Clipboard nicht verfügbar — Textfeld markieren und Strg+C.', 'info');
+					}
+				};
+			}
+		}
+
+		function errText(err) {
+			if (!err) return 'unbekannt';
+			if (typeof err === 'string') return err;
+			return err.message || String(err);
+		}
+
+		function loadList() {
+			runServer('Lade Einladungen…', {
+				success: function (res) {
+					console.log('listInvitations', res);
+					if (!res || !res.ok) {
+						showBanner('Liste nicht ladbar' + (res && res.error ? ' (' + res.error + ')' : '') + '.', 'err');
+						return;
+					}
+					var body = document.getElementById('inviteBody');
+					body.innerHTML = '';
+					lastListById = {};
+					(res.items || []).forEach(function (item) {
+						var id = String(item.invitationId || '');
+						if (id) lastListById[id] = item;
+						var tr = document.createElement('tr');
+						tr.innerHTML =
+							'<td>' + item.inviteEmail + (item.displayName ? '<br><span class="hint">' + item.displayName + '</span>' : '') + '</td>' +
+							'<td>' + item.einladungsProfil + '</td>' +
+							'<td><span class="status-pill status-' + item.status + '">' + item.status + '</span>' +
+							(item.missingNachweis ? ' <span class="hint">Nachweis fehlt</span>' : '') +
+							(item.personalNr ? ' <span class="hint">PNr ' + item.personalNr + '</span>' : '') +
+							'</td>' +
+							'<td>' + formatDate(item.expiresAt) + '</td>' +
+							'<td class="row-actions"></td>';
+						var cell = tr.querySelector('.row-actions');
+						addBtn(cell, 'Detail', function () { openDetail(id, item); });
+						if (item.status === 'offen' || item.status === 'entwurf' || item.status === 'abgelaufen' || item.status === 'widerrufen') {
+							addBtn(cell, 'Link erneuern', function () { renew(id, false); });
+							addBtn(cell, 'Erneuern + Mail', function () { renew(id, true); });
+						}
+						if (item.status !== 'uebernommen' && item.status !== 'widerrufen') {
+							addBtn(cell, 'Widerrufen', function () { revoke(id); });
+						}
+						if (item.status === 'eingegangen') {
+							addBtn(cell, 'Übernehmen', function () { uebernehmen(id); }, true);
+						}
+						body.appendChild(tr);
+					});
+				},
+				failure: function (err) {
+					console.error('listInvitations fail', err);
+					showBanner('Liste-Fehler: ' + errText(err), 'err');
+				},
+				call: function (runner) { runner.listInvitations(); }
+			});
+		}
+
+		function addBtn(parent, label, fn, primary) {
+			var b = document.createElement('button');
+			b.type = 'button';
+			b.className = primary ? 'btn btn-primary' : 'btn-ghost';
+			b.style.marginRight = '6px';
+			b.textContent = label;
+			b.onclick = fn;
+			parent.appendChild(b);
+		}
+
+		function renderDetail(res) {
+			var inv = res.invite || {};
+			activeDetailId = String(inv.invitationId || activeDetailId || '');
+			document.getElementById('detailSection').style.display = 'block';
+			document.getElementById('detailMeta').innerHTML =
+				'<dl class="meta-dl">' +
+				'<div><dt>E-Mail</dt><dd>' + (inv.inviteEmail || '—') + '</dd></div>' +
+				'<div><dt>Name</dt><dd>' + (inv.displayName || '—') + '</dd></div>' +
+				'<div><dt>Profil</dt><dd>' + (inv.einladungsProfil || '—') + '</dd></div>' +
+				'<div><dt>Status</dt><dd>' + (inv.status || '—') + '</dd></div>' +
+				'<div><dt>Ablauf</dt><dd>' + formatDate(inv.expiresAt) + '</dd></div>' +
+				'<div><dt>Erstellt</dt><dd>' + formatDate(inv.createdAt) + '</dd></div>' +
+				'<div><dt>Drive-Ordner</dt><dd>' + (inv.driveFolderId || '—') + '</dd></div>' +
+				'<div><dt>Nachweis fehlt</dt><dd>' + (inv.missingNachweis ? 'ja' : 'nein') + '</dd></div>' +
+				'<div><dt>Personalnr</dt><dd>' + (inv.personalNr || '—') + '</dd></div>' +
+				'<div><dt>ID</dt><dd><code>' + (inv.invitationId || '—') + '</code></dd></div>' +
+				'</dl>';
+			document.getElementById('detailLinkHint').textContent = res.magicLinkHint ||
+				'Link nur in der Einladungsmail; Token wird nicht im Sheet gespeichert. Unten neu erzeugen.';
+
+			var actions = document.getElementById('detailActions');
+			actions.innerHTML = '';
+			var canRenew = !inv.status || inv.status === 'offen' || inv.status === 'entwurf' ||
+				inv.status === 'abgelaufen' || inv.status === 'widerrufen';
+			if (canRenew && activeDetailId) {
+				addBtn(actions, 'Link erneuern', function () { renew(activeDetailId, false); }, true);
+				addBtn(actions, 'Neu erzeugen + Mail', function () { renew(activeDetailId, true); });
+			}
+			document.getElementById('detailPre').textContent = JSON.stringify({
+				invite: inv,
+				payload: res.payload,
+				meta: res.meta,
+			}, null, 2);
+			document.getElementById('detailSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+		}
+
+		function openDetail(id, listItem) {
+			id = String(id || (listItem && listItem.invitationId) || '').trim();
+			if (!id) {
+				showBanner('Detail: keine Einladungs-ID.', 'err');
+				return;
+			}
+			var fromList = listItem || lastListById[id] || null;
+			console.log('openDetail', id, fromList ? 'with listItem' : 'id only');
+
+			// Sofort Meta aus Liste — nie blockiert, auch wenn Detail-API null liefert
+			if (fromList) {
+				renderDetail({
+					ok: true,
+					invite: fromList,
+					payload: null,
+					meta: {},
+					magicLinkHint:
+						'Original-Link nur in der Mail. „Link erneuern“ zeigt die Public-URL hier.',
+				});
+			} else {
+				renderDetail({
+					ok: true,
+					invite: { invitationId: id },
+					payload: null,
+					meta: {},
+					magicLinkHint: 'Meta lädt… Bei API-Fehler trotzdem Link unten erzeugen.',
+				});
+			}
+
+			runServer('Lade Detail…', {
+				success: function (res) {
+					console.log('getInvitationDetail success', id, res);
+					if (!res || !res.ok) {
+						var parts = ['Detail-API fehlgeschlagen'];
+						if (!res) parts.push('(leere Antwort / Serialisierung)');
+						else {
+							if (res.error) parts.push('(' + res.error + ')');
+							if (res.message) parts.push(res.message);
+						}
+						parts.push('— Meta aus Liste; Link unten erzeugen.');
+						showBanner(parts.join(' '), fromList ? 'info' : 'err');
+						return;
+					}
+					showBanner('');
+					renderDetail(res);
+				},
+				failure: function (err) {
+					console.error('getInvitationDetail fail', id, err);
+					showBanner('Detail-Fehler: ' + errText(err) + ' — Meta aus Liste; Link unten erzeugen.', fromList ? 'info' : 'err');
+				},
+				call: function (runner) { runner.getInvitationDetail(id); }
+			});
+		}
+
+		function renew(id, sendEmail) {
+			id = String(id || activeDetailId || '').trim();
+			if (!id) {
+				showBanner('Erneuern: keine Einladungs-ID.', 'err');
+				return;
+			}
+			activeDetailId = id;
+			var fromList = lastListById[id];
+			if (fromList) {
+				renderDetail({
+					ok: true,
+					invite: fromList,
+					payload: null,
+					meta: {},
+					magicLinkHint: 'Nach Erzeugen erscheint der Magic Link im Feld darunter.',
+				});
+			} else {
+				document.getElementById('detailSection').style.display = 'block';
+			}
+			runServer(sendEmail ? 'Erneuere Link & sende Mail…' : 'Erzeuge neuen Link…', {
+				success: function (res) {
+					console.log('renewInvitation', id, res);
+					if (res && res.ok) {
+						showBanner(sendEmail ? 'Link erneuert und Mail gesendet.' : 'Neuer Link erzeugt (nicht per Mail).', 'ok');
+						if (res.magicLink) {
+							document.getElementById('detailSection').style.display = 'block';
+							showLinkBox(document.getElementById('detailLinkBox'), res.magicLink, 'Neuer Magic Link (Public Form)');
+						}
+						loadList();
+						if (!document.getElementById('detailMeta').innerHTML) {
+							openDetail(id, lastListById[id]);
+						}
+					} else {
+						showBanner('Erneuern fehlgeschlagen: ' + ((res && (res.message || res.error)) || 'unbekannt'), 'err');
+						if (res && res.magicLink) {
+							document.getElementById('detailSection').style.display = 'block';
+							showLinkBox(document.getElementById('detailLinkBox'), res.magicLink, 'Link (Mail fehlgeschlagen)');
+						}
+					}
+				},
+				failure: function (err) {
+					console.error('renewInvitation fail', err);
+					showBanner('Erneuern-Fehler: ' + errText(err), 'err');
+				},
+				call: function (runner) { runner.renewInvitation(id, sendEmail === true); }
+			});
+		}
+
+		function revoke(id) {
+			confirmModal('Einladung wirklich widerrufen?', {
+				title: 'Widerrufen',
+				okLabel: 'Widerrufen',
+				cancelLabel: 'Abbrechen'
+			}).then(function (ok) {
+				if (!ok) return;
+				runServer('Widerrufe…', {
+					success: function (res) {
+						if (res && res.ok) { showBanner('Widerrufen.', 'ok'); loadList(); }
+						else showBanner('Widerruf fehlgeschlagen: ' + ((res && (res.message || res.error)) || ''), 'err');
+					},
+					failure: function (err) { showBanner('Fehler: ' + errText(err), 'err'); },
+					call: function (runner) { runner.revokeInvitation(id); }
+				});
+			});
+		}
+
+		function uebernehmen(id) {
+			confirmModal('In Mitarbeiter-Blatt übernehmen und Dateien verschieben?', {
+				title: 'Übernehmen',
+				okLabel: 'Übernehmen',
+				cancelLabel: 'Abbrechen'
+			}).then(function (ok) {
+				if (!ok) return;
+				runServer('Übernehme…', {
+					success: function (res) {
+						if (res && res.ok) {
+							showBanner('Übernommen als Personalnr ' + res.personalNr + ' (Dateien: ' + (res.moved || 0) + ').', 'ok');
+							loadList();
+						} else {
+							showBanner('Übernahme fehlgeschlagen: ' + ((res && (res.message || res.error)) || ''), 'err');
+						}
+					},
+					failure: function (err) { showBanner('Fehler: ' + errText(err), 'err'); },
+					call: function (runner) { runner.uebernehmenInvitation(id, {}); }
+				});
+			});
+		}
+
+		document.getElementById('btnInvite').onclick = function () {
+			var email = document.getElementById('invEmail').value.trim();
+			var profil = document.getElementById('invProfil').value;
+			var name = document.getElementById('invName').value.trim();
+			var note = document.getElementById('invNote').value.trim();
+			if (!email) { showBanner('E-Mail fehlt.', 'err'); return; }
+			runServer('Sende Einladung…', {
+				success: function (res) {
+					console.log('createInvitation', res);
+					if (res && res.ok) {
+						showBanner('Einladung gesendet.', 'ok');
+						document.getElementById('invEmail').value = '';
+						document.getElementById('invName').value = '';
+						document.getElementById('invNote').value = '';
+						if (res.magicLink) {
+							showLinkBox(document.getElementById('createLinkBox'), res.magicLink, 'Magic Link (auch in der Mail)');
+						}
+						loadList();
+						if (res.invitationId) {
+							openDetail(res.invitationId, {
+								invitationId: res.invitationId,
+								inviteEmail: email,
+								displayName: name,
+								einladungsProfil: profil,
+								note: note,
+								status: 'offen'
+							});
+						}
+					} else {
+						showBanner('Einladung fehlgeschlagen: ' + ((res && (res.message || res.error)) || ''), 'err');
+						if (res && res.magicLink) {
+							showLinkBox(document.getElementById('createLinkBox'), res.magicLink, 'Link (Mail ggf. fehlgeschlagen)');
+						}
+					}
+				},
+				failure: function (err) { showBanner('Fehler: ' + errText(err), 'err'); },
+				call: function (runner) { runner.createInvitation(email, profil, name, note); }
+			});
+		};
+
+		document.getElementById('btnRefresh').onclick = loadList;
+		loadList();
+	</script>
+</body>
+</html>

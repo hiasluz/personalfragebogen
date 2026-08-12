@@ -80,7 +80,7 @@ function createInvitation(inviteEmail, profil, displayName, note) {
 		GmailApp.sendEmail(email, 'Personalfragebogen Luzernenhof — bitte ausfüllen', 'Bitte öffne den Link in der HTML-Mail.', {
 			htmlBody: html,
 			name: 'Luzernenhof Personal',
-			replyTo: FORM_REPLY_TO_EMAIL,
+			replyTo: getFormReplyToEmail_(),
 		});
 	} catch (err) {
 		console.error('Einladungsmail fehlgeschlagen');
@@ -291,7 +291,7 @@ function renewInvitation(invitationId, sendEmail) {
 				GmailApp.sendEmail(invite.inviteEmail, 'Personalfragebogen — Link erneuert', link, {
 					htmlBody: html,
 					name: 'Luzernenhof Personal',
-					replyTo: FORM_REPLY_TO_EMAIL,
+					replyTo: getFormReplyToEmail_(),
 				});
 			} catch (err) {
 				return toScriptRunSafe_({

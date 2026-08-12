@@ -140,7 +140,7 @@ function submitForm(token, payload, signatureDataUrl, guardianSignatureDataUrl, 
 	);
 	upsertAntwort_(invite.invitationId, data, { summaryFileId: summaryId });
 
-	const mailTo = String(data.email || DEFAULT_FORM_EMAIL_).trim();
+	const mailTo = String(data.email || getFormReplyToEmail_()).trim();
 	try {
 		GmailApp.sendEmail(
 			mailTo,
@@ -149,7 +149,7 @@ function submitForm(token, payload, signatureDataUrl, guardianSignatureDataUrl, 
 			{
 				htmlBody: summaryHtml,
 				name: 'Luzernenhof Personal',
-				replyTo: FORM_REPLY_TO_EMAIL,
+				replyTo: getFormReplyToEmail_(),
 			},
 		);
 	} catch (err) {

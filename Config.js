@@ -1,24 +1,7 @@
 /**
- * Beispiel-Config — kopieren nach Config.js und Werte eintragen:
- *   cp Config.example.js Config.js
- *
- * Config.js ist gitignored (Live-IDs / echte E-Mails bleiben lokal).
+ * Zentrale Konstanten und Config-Zugriff Personalfragebogen-Intake.
+ * Sheet-/Drive-/Lohn-IDs und Reply-To nur aus Script Properties (keine Secrets im Repo).
  */
-
-/** Reply-To / Default-Formular-E-Mail */
-const FORM_REPLY_TO_EMAIL = 'hr@example.org';
-
-/** @type {string} */
-const INTAKE_SPREADSHEET_ID = 'YOUR_INTAKE_SPREADSHEET_ID';
-
-/** @type {string} */
-const INTAKE_DRIVE_ROOT_ID = 'YOUR_INTAKE_DRIVE_ROOT_ID';
-
-/** Ziel-Spreadsheet mit Sheet „Mitarbeiter“ (optionale Payroll-Übernahme) */
-const LOHN_SPREADSHEET_ID = 'YOUR_PAYROLL_SPREADSHEET_ID';
-
-/** Drive-Parent für Mitarbeiter-Aktenordner */
-const LOHN_DRIVE_PARENT_ID = 'YOUR_PAYROLL_DRIVE_PARENT_ID';
 
 const SHEET_EINLADUNGEN = 'Einladungen';
 const SHEET_ANTWORTEN = 'Antworten';
@@ -118,6 +101,55 @@ function getProps_() {
 }
 
 /**
+ * @param {string} key
+ * @param {string} [label]
+ * @returns {string}
+ */
+function requireScriptProperty_(key, label) {
+	const value = String(getProps_().getProperty(key) || '').trim();
+	if (!value) {
+		throw new Error('Script Property fehlt: ' + (label || key));
+	}
+	return value;
+}
+
+/**
+ * @returns {string}
+ */
+function getIntakeSpreadsheetId_() {
+	return requireScriptProperty_('INTAKE_SPREADSHEET_ID', 'INTAKE_SPREADSHEET_ID');
+}
+
+/**
+ * @returns {string}
+ */
+function getIntakeDriveRootId_() {
+	return requireScriptProperty_('INTAKE_DRIVE_ROOT_ID', 'INTAKE_DRIVE_ROOT_ID');
+}
+
+/**
+ * @returns {string}
+ */
+function getLohnSpreadsheetId_() {
+	return requireScriptProperty_('LOHN_SPREADSHEET_ID', 'LOHN_SPREADSHEET_ID');
+}
+
+/**
+ * @returns {string}
+ */
+function getLohnDriveParentId_() {
+	return requireScriptProperty_('LOHN_DRIVE_PARENT_ID', 'LOHN_DRIVE_PARENT_ID');
+}
+
+/**
+ * @returns {string}
+ */
+function getFormReplyToEmail_() {
+	const fromProp = String(getProps_().getProperty('FORM_REPLY_TO_EMAIL') || '').trim();
+	return fromProp || 'hr@example.org';
+}
+
+/**
  * @returns {string[]}
  */
 function getHrAllowlist_() {
@@ -127,18 +159,6 @@ function getHrAllowlist_() {
 		.map((e) => e.trim().toLowerCase())
 		.filter(Boolean);
 }
-
-/**
- * Nach dem ersten Deploy hier eintragen oder per Script Property PUBLIC_WEBAPP_URL setzen.
- * Format: https://script.google.com/macros/s/DEPLOYMENT_ID/exec
- */
-const PUBLIC_WEBAPP_URL_DEFAULT = '';
-
-/** HR-Dashboard-/exec-URL (zweites Deployment) */
-const HR_DASHBOARD_URL_DEFAULT = '';
-
-const PUBLIC_DEPLOYMENT_ID_DEFAULT = '';
-const HR_DEPLOYMENT_ID_DEFAULT = '';
 
 /**
  * Deployment-ID aus /macros/s/{id}/… extrahieren.
@@ -156,37 +176,28 @@ function extractWebAppDeploymentId_(url) {
  * @returns {string}
  */
 function getPublicWebAppUrl_() {
-	const fromProp = String(getProps_().getProperty('PUBLIC_WEBAPP_URL') || '').trim();
-	const candidate = fromProp || PUBLIC_WEBAPP_URL_DEFAULT;
-	const id = extractWebAppDeploymentId_(candidate);
-	const hrId =
-		extractWebAppDeploymentId_(getProps_().getProperty('HR_DASHBOARD_URL') || '') ||
-		HR_DEPLOYMENT_ID_DEFAULT;
-	if (!id || (hrId && id === hrId) || (HR_DEPLOYMENT_ID_DEFAULT && id === HR_DEPLOYMENT_ID_DEFAULT)) {
-		console.warn('PUBLIC_WEBAPP_URL ungültig oder zeigt auf HR — Fallback Default');
-		return PUBLIC_WEBAPP_URL_DEFAULT;
+	const url = requireScriptProperty_('PUBLIC_WEBAPP_URL', 'PUBLIC_WEBAPP_URL').replace(/\/+$/, '');
+	const hrUrl = String(getProps_().getProperty('HR_DASHBOARD_URL') || '').trim();
+	const publicId = extractWebAppDeploymentId_(url);
+	const hrId = extractWebAppDeploymentId_(hrUrl);
+	if (!publicId || (hrId && publicId === hrId)) {
+		throw new Error('PUBLIC_WEBAPP_URL ungültig oder zeigt auf HR-Deploy');
 	}
-	if (
-		PUBLIC_DEPLOYMENT_ID_DEFAULT &&
-		id !== PUBLIC_DEPLOYMENT_ID_DEFAULT &&
-		id !== extractWebAppDeploymentId_(PUBLIC_WEBAPP_URL_DEFAULT)
-	) {
-		return candidate.replace(/\/+$/, '');
-	}
-	return (PUBLIC_WEBAPP_URL_DEFAULT || candidate).replace(/\/+$/, '');
+	return url;
 }
 
 /**
  * @returns {string}
  */
 function getHrDashboardUrl_() {
-	const fromProp = String(getProps_().getProperty('HR_DASHBOARD_URL') || '').trim();
-	const candidate = fromProp || HR_DASHBOARD_URL_DEFAULT;
-	const id = extractWebAppDeploymentId_(candidate);
-	if (!id || (PUBLIC_DEPLOYMENT_ID_DEFAULT && id === PUBLIC_DEPLOYMENT_ID_DEFAULT)) {
-		return HR_DASHBOARD_URL_DEFAULT;
+	const url = requireScriptProperty_('HR_DASHBOARD_URL', 'HR_DASHBOARD_URL').replace(/\/+$/, '');
+	const publicUrl = String(getProps_().getProperty('PUBLIC_WEBAPP_URL') || '').trim();
+	const publicId = extractWebAppDeploymentId_(publicUrl);
+	const hrId = extractWebAppDeploymentId_(url);
+	if (!hrId || (publicId && hrId === publicId)) {
+		throw new Error('HR_DASHBOARD_URL ungültig oder zeigt auf Public-Deploy');
 	}
-	return candidate.replace(/\/+$/, '');
+	return url;
 }
 
 /**

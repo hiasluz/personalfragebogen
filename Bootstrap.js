@@ -1,5 +1,6 @@
 /**
- * Einmal-Setup: Sheets, Pepper, optionale Properties.
+ * Einmal-Setup: Sheets, Pepper.
+ * Ressourcen-IDs und URLs liegen in Script Properties (siehe README).
  * @returns {{ok: boolean, message: string, pepperSet: boolean}}
  */
 function bootstrapIntake_() {
@@ -24,22 +25,10 @@ function bootstrapIntake_() {
 	}
 
 	const props = getProps_();
-	if (!props.getProperty('INTAKE_SPREADSHEET_ID')) {
-		props.setProperty('INTAKE_SPREADSHEET_ID', INTAKE_SPREADSHEET_ID);
-	}
-	if (!props.getProperty('INTAKE_DRIVE_ROOT_ID')) {
-		props.setProperty('INTAKE_DRIVE_ROOT_ID', INTAKE_DRIVE_ROOT_ID);
-	}
-	if (!props.getProperty('PUBLIC_WEBAPP_URL')) {
-		props.setProperty('PUBLIC_WEBAPP_URL', PUBLIC_WEBAPP_URL_DEFAULT);
-	}
-	if (!props.getProperty('HR_DASHBOARD_URL')) {
-		props.setProperty('HR_DASHBOARD_URL', HR_DASHBOARD_URL_DEFAULT);
-	}
-
 	return {
 		ok: true,
-		message: 'Intake Sheet + Pepper bereit. Bitte HR_ALLOWLIST setzen (setHrAllowlist / Editor oder clasp run).',
+		message:
+			'Intake Sheet + Pepper bereit. Script Properties prüfen: INTAKE_*, LOHN_*, FORM_REPLY_TO_EMAIL, HR_ALLOWLIST, PUBLIC_WEBAPP_URL, HR_DASHBOARD_URL.',
 		pepperSet: !!props.getProperty('TOKEN_PEPPER'),
 	};
 }

@@ -4,7 +4,6 @@
  */
 
 /** Fallback-Empfänger / Default-E-Mail wenn Feld leer. */
-var DEFAULT_FORM_EMAIL_ = FORM_REPLY_TO_EMAIL;
 
 /** EU/EWR/CH — kein Aufenthaltstitel nötig */
 var EU_EWR_CH_ = Object.freeze({
@@ -1377,7 +1376,7 @@ function withDerivedShowFlags_(payload, profil) {
 function normalizePayloadDefaults_(payload, profil) {
 	const data = withDerivedShowFlags_(payload || {}, profil);
 	if (!String(data.email || '').trim()) {
-		data.email = DEFAULT_FORM_EMAIL_;
+		data.email = getFormReplyToEmail_();
 	} else {
 		data.email = String(data.email).trim().toLowerCase();
 	}

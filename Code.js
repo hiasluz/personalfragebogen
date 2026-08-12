@@ -98,7 +98,7 @@ function servePublicForm_(token) {
 	template.profil = access.invite.einladungsProfil;
 	template.displayName = access.invite.displayName || '';
 	template.status = access.invite.status;
-	template.defaultFormEmail = FORM_REPLY_TO_EMAIL;
+	template.defaultFormEmail = getFormReplyToEmail_();
 	return template
 		.evaluate()
 		.setTitle('Personalfragebogen — Luzernenhof')

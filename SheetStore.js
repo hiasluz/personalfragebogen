@@ -6,7 +6,7 @@
  * @returns {GoogleAppsScript.Spreadsheet.Spreadsheet}
  */
 function getIntakeSpreadsheet_() {
-	return SpreadsheetApp.openById(INTAKE_SPREADSHEET_ID);
+	return SpreadsheetApp.openById(getIntakeSpreadsheetId_());
 }
 
 /**

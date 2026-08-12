@@ -16,7 +16,8 @@ Prefer Editor or `clasp run` (Execution API `MYSELF`) for first-time allowlist s
 
 ## Operator checklist
 
-- Never commit `Config.js`, `.clasp.json`, or live `docs/setup/go-live-deployments.md`.
+- Never commit `.clasp.json` or live `docs/setup/go-live-deployments.md`.
+- Ressourcen-IDs und URLs nur in **Script Properties** — `Config.js` im Repo enthält keine Secrets.
 - Keep Intake and payroll Sheets/Drive folders private (not „anyone with the link“).
 - Pin production web-app `deploymentId`s; avoid minting new `/exec` URLs casually.
 - `XFrameOptionsMode.ALLOWALL` is used for embedding flexibility — be aware of clickjacking; restrict if you embed HR in untrusted hosts.

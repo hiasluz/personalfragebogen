@@ -9,21 +9,18 @@ Script-ID: `YOUR_APPS_SCRIPT_ID` (nur lokal in `.clasp.json`)
 
 Spätere Deploys: nur Version erstellen und bestehende `deploymentId` pinnen (URL stabil halten).
 
-## Script Properties
+## Script Properties (Pflicht)
+
+Alle Ressourcen-IDs und URLs nur hier — **nicht** in `Config.js` im Repo.
 
 | Key | Zweck |
 | --- | --- |
-| `TOKEN_PEPPER` | via `bootstrapIntake` (Editor / clasp run) |
+| `TOKEN_PEPPER` | via `bootstrapIntake` / erster Token |
 | `HR_ALLOWLIST` | Komma-getrennte HR-E-Mails |
 | `PUBLIC_WEBAPP_URL` | Public-Form-URL für Magic Links |
 | `HR_DASHBOARD_URL` | HR-Dashboard-URL für Deploy-Routing |
-
-## Ressourcen (lokal in Config.js)
-
-| Ressource | Config-Konstante |
-| --- | --- |
-| Intake Spreadsheet | `INTAKE_SPREADSHEET_ID` |
-| Intake Drive Root | `INTAKE_DRIVE_ROOT_ID` |
-| Lohn / Mitarbeiter Spreadsheet | `LOHN_SPREADSHEET_ID` |
-| Lohn Drive Parent | `LOHN_DRIVE_PARENT_ID` |
-| Reply-To / Default-Mail | `FORM_REPLY_TO_EMAIL` |
+| `INTAKE_SPREADSHEET_ID` | Intake Google Sheet |
+| `INTAKE_DRIVE_ROOT_ID` | Drive-Root für Einladungs-Uploads |
+| `LOHN_SPREADSHEET_ID` | Ziel-Spreadsheet Sheet „Mitarbeiter“ (Übernahme) |
+| `LOHN_DRIVE_PARENT_ID` | Drive-Parent für Mitarbeiter-Akten |
+| `FORM_REPLY_TO_EMAIL` | Reply-To / Default-Formular-E-Mail |

@@ -10,7 +10,7 @@ Referenz-Implementation: **Luzernenhof** (Branding im UI). Lizenz: [MIT](LICENSE
 
 - Art.-13-Texte, Checkbox und Kontakte an **eure Organisation** anpassen (nicht Luzernenhof-Annahmen übernehmen).
 - Google Workspace **Auftragsverarbeitung / DPA** und Sheet-/Drive-ACLs selbst sicherstellen.
-- Keine fremden Spreadsheet-, Drive- oder Deployment-IDs committen.
+- Keine fremden Spreadsheet-, Drive- oder Deployment-IDs in Git committen — nur Script Properties in eurer Instanz.
 - Staging-Löschung nach Übernahme (im Hinweistext oft zugesagt) in eurer Instanz umsetzen und betreiben.
 
 Dieses Repository enthält **keine** Produktivdaten — nur Code und Beispiele.
@@ -29,18 +29,12 @@ Token: Klartext nur in der Einladungsmail; im Sheet `SHA-256(token + pepper)`. P
 ## Setup
 
 1. Apps-Script-Projekt anlegen oder clonen (`clasp`).
-2. Config und clasp-Dateien anlegen:
+2. `.clasp.json` aus `.clasp.json.example` anlegen und Script-ID eintragen.
+3. **Script Properties** setzen (Projekt-Einstellungen → Skripteigenschaften) — siehe [go-live-deployments.example.md](docs/setup/go-live-deployments.example.md).
+4. `clasp push`, dann **zwei** Web-App-Deployments (Public + HR). Production-`deploymentId` nur versionieren.
+5. Im Editor oder per `clasp run`: `bootstrapIntake`, danach `setHrAllowlist` mit HR-Mails und Public-URL (falls noch nicht in Properties).
 
-```bash
-cp Config.example.js Config.js
-cp .clasp.json.example .clasp.json
-cp docs/setup/go-live-deployments.example.md docs/setup/go-live-deployments.md
-```
-
-3. In `Config.js` Sheet-/Drive-IDs, `FORM_REPLY_TO_EMAIL` und nach dem Deploy die Web-App-URLs eintragen.
-4. `clasp push`, dann **zwei** Web-App-Deployments (Public + HR). Bestehende Production-`deploymentId` später nur versionieren — URL nicht wechseln.
-5. Im Editor oder per `clasp run` (Execution API): `bootstrapIntake`, danach `setHrAllowlist` mit euren HR-Mails und Public-URL.
-6. Script Properties prüfen: `TOKEN_PEPPER`, `HR_ALLOWLIST`, `PUBLIC_WEBAPP_URL`, `HR_DASHBOARD_URL`.
+`Config.js` im Repo enthält **keine** Live-IDs — nur Getter auf Script Properties.
 
 Siehe auch [docs/setup/go-live-deployments.example.md](docs/setup/go-live-deployments.example.md), [CONTEXT.md](CONTEXT.md), [SECURITY.md](SECURITY.md).
 

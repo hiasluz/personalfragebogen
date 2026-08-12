@@ -22,7 +22,7 @@ function uebernehmenZuMitarbeiter_(invitationId, hrOverrides) {
 		return { ok: false, error: 'payload' };
 	}
 
-	const lohnSs = SpreadsheetApp.openById(LOHN_SPREADSHEET_ID);
+	const lohnSs = SpreadsheetApp.openById(getLohnSpreadsheetId_());
 	const sheet = lohnSs.getSheetByName('Mitarbeiter');
 	if (!sheet) {
 		return { ok: false, error: 'kein_mitarbeiter_blatt' };

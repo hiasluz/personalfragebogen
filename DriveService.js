@@ -8,7 +8,7 @@
  * @returns {string} folderId
  */
 function createInvitationFolder_(invitationId, inviteEmail) {
-	const root = DriveApp.getFolderById(INTAKE_DRIVE_ROOT_ID);
+	const root = DriveApp.getFolderById(getIntakeDriveRootId_());
 	const safeEmail = String(inviteEmail || 'unknown').replace(/[^\w.@+-]/g, '_').slice(0, 60);
 	const name = invitationId.slice(0, 8) + '_' + safeEmail;
 	return root.createFolder(name).getId();
@@ -25,7 +25,7 @@ function resolveMitarbeiterDriveFolder_(personalNr, vorname) {
 	if (!folderName) {
 		throw new Error('Vorname fehlt für Drive-Ordner');
 	}
-	const parent = DriveApp.getFolderById(LOHN_DRIVE_PARENT_ID);
+	const parent = DriveApp.getFolderById(getLohnDriveParentId_());
 	const folders = parent.getFolders();
 	while (folders.hasNext()) {
 		const folder = folders.next();

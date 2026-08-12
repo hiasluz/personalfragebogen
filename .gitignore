@@ -1,6 +1,5 @@
 .clasp.json
 .clasprc.json
-Config.js
 docs/setup/go-live-deployments.md
 node_modules/
 .DS_Store

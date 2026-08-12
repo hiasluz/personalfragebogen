@@ -1332,7 +1332,49 @@ function sectionPersonSchuelerpraktikum_() {
 					{ value: 'nein', label: 'Nein' },
 					{ value: 'ja', label: 'Ja' },
 				],
-				hint: 'Bei „Ja“ erscheint die optionale Bankverbindung',
+				hint: 'Bei „Ja“ erscheinen Bankverbindung, Steuer-ID und Konfession (Pflicht)',
+			},
+		],
+	};
+}
+
+/**
+ * Steuerangaben nur bei Vergütung / Taschengeld (Schülerpraktikum).
+ * @returns {SectionDef}
+ */
+function sectionSteuerSchuelerpraktikum_() {
+	return {
+		id: 'steuer',
+		nr: 3,
+		title: '3. Steuerangaben',
+		showIfKey: 'verguetung',
+		showIfValue: 'ja',
+		fields: [
+			{
+				key: 'steuerIdentnr',
+				label: 'Steuer-Identifikationsnummer',
+				type: 'text',
+				required: true,
+				format: 'steuerId',
+			},
+			{
+				key: 'kirchenzug',
+				label: 'Konfession / Kirchenzugehörigkeit (ELStAM)',
+				type: 'select',
+				required: true,
+				options: kirchenzugOptions_(),
+			},
+			{
+				key: 'kst',
+				label: 'Kirchensteuersatz',
+				type: 'select',
+				required: false,
+				showIfKey: 'kirchenzug',
+				showIfValue: KIRCHENSTEUER_SHOW_IF_,
+				options: [
+					{ value: '8%', label: '8 % (BaWü/Bayern)' },
+					{ value: '9%', label: '9 %' },
+				],
 			},
 		],
 	};
@@ -1346,9 +1388,10 @@ function schemaSchuelerpraktikum_() {
 		title: 'Praktikantenbogen (Schülerpraktikum)',
 		sections: [
 			sectionPersonSchuelerpraktikum_(),
+			sectionSteuerSchuelerpraktikum_(),
 			sectionVorbeschaeftigung_({ simplified: true }),
 			sectionBank_({
-				optional: true,
+				optional: false,
 				showIfKey: 'verguetung',
 				showIfValue: 'ja',
 			}),
@@ -1390,6 +1433,14 @@ function withDerivedShowFlags_(payload, profil) {
 
 	if (profil === EINLADUNGS_PROFIL.SCHUELERPRAKTIKUM) {
 		data.statusBeiBeginn = 'schueler';
+		if (String(data.verguetung || '') !== 'ja') {
+			data.bank = '';
+			data.bankname = '';
+			data.bic = '';
+			data.steuerIdentnr = '';
+			data.kirchenzug = '';
+			data.kst = '';
+		}
 	}
 
 	if (String(data.artDesStudiums || '') !== 'dual') {
@@ -1459,6 +1510,15 @@ function normalizePayloadDefaults_(payload, profil) {
 	}
 	if (profil === EINLADUNGS_PROFIL.SCHUELERPRAKTIKUM) {
 		data.statusBeiBeginn = 'schueler';
+		// Ohne Vergütung: Bank + Steuer/Konfession nicht speichern (Altlasten leeren)
+		if (String(data.verguetung || '') !== 'ja') {
+			data.bank = '';
+			data.bankname = '';
+			data.bic = '';
+			data.steuerIdentnr = '';
+			data.kirchenzug = '';
+			data.kst = '';
+		}
 	}
 	// Legacy: studium-Flag aus Status ableiten (Übernahme / ältere Entwürfe)
 	if (String(data.statusBeiBeginn || '') === 'student') {

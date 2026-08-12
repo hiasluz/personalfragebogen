@@ -153,7 +153,17 @@
 			var profil = state && state.profil ? state.profil : '';
 			next._kinderGeburtsdaten = (profil === 'sv_pflichtig' && String(next.kinder || '') === 'ja') ? 'ja' : 'nein';
 			if (profil === 'kurzfristig') next.kinderListe = [];
-			if (profil === 'schuelerpraktikum') next.statusBeiBeginn = 'schueler';
+			if (profil === 'schuelerpraktikum') {
+				next.statusBeiBeginn = 'schueler';
+				if (String(next.verguetung || '') !== 'ja') {
+					next.bank = '';
+					next.bankname = '';
+					next.bic = '';
+					next.steuerIdentnr = '';
+					next.kirchenzug = '';
+					next.kst = '';
+				}
+			}
 			if (String(next.versteuerungArt || '') === 'pauschal') {
 				next.abrechnungAls = '';
 				next.steuerkl = '';

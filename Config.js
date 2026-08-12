@@ -161,13 +161,20 @@ function getHrAllowlist_() {
 }
 
 /**
- * Deployment-ID aus /macros/s/{id}/… extrahieren.
+ * Deployment-ID aus Web-App-URL extrahieren.
+ * Standard: …/macros/s/{id}/…
+ * Workspace: …/a/macros/{domain}/s/{id}/…
  * @param {string} url
  * @returns {string}
  */
 function extractWebAppDeploymentId_(url) {
-	const match = String(url || '').match(/\/macros\/s\/([^/?#]+)/i);
-	return match ? match[1] : '';
+	const s = String(url || '');
+	const workspaceMatch = s.match(/\/a\/macros\/[^/]+\/s\/([^/?#]+)/i);
+	if (workspaceMatch) {
+		return workspaceMatch[1];
+	}
+	const standardMatch = s.match(/\/macros\/s\/([^/?#]+)/i);
+	return standardMatch ? standardMatch[1] : '';
 }
 
 /**

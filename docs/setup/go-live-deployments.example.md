@@ -17,8 +17,8 @@ Alle Ressourcen-IDs und URLs nur hier — **nicht** in `Config.js` im Repo.
 | --- | --- |
 | `TOKEN_PEPPER` | via `bootstrapIntake` / erster Token |
 | `HR_ALLOWLIST` | Komma-getrennte HR-E-Mails |
-| `PUBLIC_WEBAPP_URL` | Public-Form-URL für Magic Links |
-| `HR_DASHBOARD_URL` | HR-Dashboard-URL für Deploy-Routing |
+| `PUBLIC_WEBAPP_URL` | Public-Form-URL für Magic Links (`…/macros/s/…` oder Workspace `…/a/macros/{domain}/s/…`) |
+| `HR_DASHBOARD_URL` | HR-Dashboard-URL (gleiches URL-Schema) |
 | `INTAKE_SPREADSHEET_ID` | Intake Google Sheet |
 | `INTAKE_DRIVE_ROOT_ID` | Drive-Root für Einladungs-Uploads |
 | `LOHN_SPREADSHEET_ID` | Ziel-Spreadsheet Sheet „Mitarbeiter“ (Übernahme) |

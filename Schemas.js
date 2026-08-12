@@ -399,14 +399,6 @@ function sectionStatusQuali_() {
 		title: '2. Status & Qualifikation',
 		fields: [
 			{
-				key: 'statusBeiBeginn',
-				label: 'Status bei Beginn der Beschäftigung',
-				type: 'select',
-				required: true,
-				options: statusBeiBeginnOptions_(),
-				hint: 'Maßgeblich für Meldungen an die Sozialversicherung',
-			},
-			{
 				key: 'schulabschluss',
 				label: 'Höchster Schulabschluss',
 				type: 'select',
@@ -430,6 +422,14 @@ function sectionStatusQuali_() {
 					{ value: 'bachelor', label: 'Bachelor' },
 					{ value: 'master', label: 'Master / Diplom / Staatsexamen' },
 				],
+			},
+			{
+				key: 'statusBeiBeginn',
+				label: 'Status bei Beginn der Beschäftigung',
+				type: 'select',
+				required: true,
+				options: statusBeiBeginnOptions_(),
+				hint: 'Maßgeblich für Meldungen an die Sozialversicherung',
 			},
 			{
 				key: 'hochschule',

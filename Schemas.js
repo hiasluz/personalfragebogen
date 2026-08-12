@@ -903,6 +903,11 @@ function sectionVorbeschaeftigung_(opts) {
 		};
 	}
 	const isKurzfristig = (opts && opts.vorherigeContext) === 'kurzfristig';
+	// kurzfristig-Profil → Kalenderjahr (70-Tage); sonst Student → 12 Monate (auch auf SV/Minijob).
+	// Edge kurzfristig+Student: Profil kurzfristig gewinnt (70-Tage-Regel).
+	const vorherigeFrageLabel = isKurzfristig
+		? 'Gab es bereits beendete Beschäftigungen im aktuellen Kalenderjahr (seit 1. Januar)?'
+		: 'Gab es bereits beendete Beschäftigungen in den letzten 12 Monaten?';
 	const vorherigeHint = isKurzfristig
 		? 'Wichtig für die 70-Tage-Regel: maßgeblich sind beendete Beschäftigungen im aktuellen Kalenderjahr.'
 		: 'Wichtig für die 26-Wochen-Regel / Werkstudentenstatus: maßgeblich sind Beschäftigungen in den letzten 12 Monaten.';
@@ -937,7 +942,7 @@ function sectionVorbeschaeftigung_(opts) {
 			},
 			{
 				key: 'vorherigeJobs12',
-				label: 'Gab es bereits beendete Beschäftigungen im aktuellen Kalenderjahr (bei Studenten: in den letzten 12 Monaten)?',
+				label: vorherigeFrageLabel,
 				type: 'radio',
 				required: true,
 				showIfKey: '_showVorherigeJobs',

@@ -163,6 +163,12 @@
 				next.steuerklNeben = '6';
 				next.steuerkl = '6';
 			}
+			if (String(next.artDesStudiums || '') !== 'dual') {
+				next.dualStudiumsArt = '';
+				next.dualVerguetungPraxis = '';
+			} else if (String(next.dualStudiumsArt || '') !== 'praxisintegrierend') {
+				next.dualVerguetungPraxis = '';
+			}
 			var matrix = statusMatrixDerivedFlags(profil, next);
 			next._studienPruefungsordnung = matrix._studienPruefungsordnung;
 			next._zusageEinschreibung = matrix._zusageEinschreibung;
@@ -305,7 +311,12 @@
 				var r = '<div class="radio-row">';
 				(options || []).forEach(function (o, i) {
 					var rid = id + '_' + i;
-					r += '<label for="' + rid + '"><input type="radio" name="' + name + '" id="' + rid + '" value="' + o.value + '"' + (String(val) === String(o.value) ? ' checked' : '') + '> ' + o.label + '</label>';
+					var label = '<label for="' + rid + '"><input type="radio" name="' + name + '" id="' + rid + '" value="' + o.value + '"' + (String(val) === String(o.value) ? ' checked' : '') + '> ' + o.label + '</label>';
+					if (o.hint) {
+						r += '<div class="radio-option">' + label + '<div class="hint radio-option-hint">' + o.hint + '</div></div>';
+					} else {
+						r += label;
+					}
 				});
 				return r + '</div>';
 			}

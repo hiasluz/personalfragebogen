@@ -18,7 +18,7 @@ var EU_EWR_CH_ = Object.freeze({
  * @property {string} label
  * @property {string} type text|email|tel|date|select|radio|checkbox|textarea|number|repeatable
  * @property {boolean} [required]
- * @property {{value: string, label: string}[]} [options]
+ * @property {{value: string, label: string, hint?: string}[]} [options]
  * @property {string} [showIfKey]
  * @property {string|boolean|number} [showIfValue]
  * @property {string} [hint]
@@ -479,6 +479,40 @@ function sectionStatusQuali_() {
 					{ value: 'teilzeit', label: 'Teilzeit' },
 					{ value: 'dual', label: 'Dual' },
 					{ value: 'fernstudium', label: 'Fernstudium' },
+				],
+			},
+			{
+				key: 'dualStudiumsArt',
+				label: 'Form des dualen Studiums',
+				type: 'radio',
+				required: true,
+				showIfKey: 'artDesStudiums',
+				showIfValue: 'dual',
+				hint: 'Die Form entscheidet über die Sozialversicherung (SV).',
+				options: [
+					{
+						value: 'ausbildungsintegrierend',
+						label: 'Ausbildungsintegrierendes duales Studium',
+						hint: 'SV wie Azubi: KV/PV/RV/AV Pflicht. Minijob-Regeln und Übergangsbereich gelten für die gesamte Dauer nicht.',
+					},
+					{
+						value: 'praxisintegrierend',
+						label: 'Praxisintegrierendes duales Studium',
+						hint: 'Kein Werkstudentenprivileg. SV hängt davon ab, ob der Praxisbetrieb vergütet.',
+					},
+				],
+			},
+			{
+				key: 'dualVerguetungPraxis',
+				label: 'Erfolgt eine Vergütung durch den Praxisbetrieb?',
+				type: 'radio',
+				required: true,
+				showIfKey: 'dualStudiumsArt',
+				showIfValue: 'praxisintegrierend',
+				hint: 'Relevant für die sozialversicherungsrechtliche Einordnung.',
+				options: [
+					{ value: 'ja', label: 'Ja' },
+					{ value: 'nein', label: 'Nein' },
 				],
 			},
 			{
@@ -1356,6 +1390,13 @@ function withDerivedShowFlags_(payload, profil) {
 
 	if (profil === EINLADUNGS_PROFIL.SCHUELERPRAKTIKUM) {
 		data.statusBeiBeginn = 'schueler';
+	}
+
+	if (String(data.artDesStudiums || '') !== 'dual') {
+		data.dualStudiumsArt = '';
+		data.dualVerguetungPraxis = '';
+	} else if (String(data.dualStudiumsArt || '') !== 'praxisintegrierend') {
+		data.dualVerguetungPraxis = '';
 	}
 
 	const matrixFlags = statusMatrixDerivedFlags_(profil, data);

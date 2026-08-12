@@ -184,6 +184,12 @@
 			next._zusageEinschreibung = matrix._zusageEinschreibung;
 			next._nebenttaetigkeitsgenehmigung = matrix._nebenttaetigkeitsgenehmigung;
 			next._nebenttaetigkeitsgenehmigungHaupt = matrix._nebenttaetigkeitsgenehmigungHaupt;
+			var showVorherige = profil === 'kurzfristig' || String(next.statusBeiBeginn || '') === 'student';
+			next._showVorherigeJobs = showVorherige ? 'ja' : 'nein';
+			if (!showVorherige) {
+				next.vorherigeJobs12 = '';
+				next.vorherigeJobsListe = [];
+			}
 			return next;
 		}
 

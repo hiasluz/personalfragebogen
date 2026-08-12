@@ -877,7 +877,7 @@ function sectionSv_(profil) {
 /* ——— Abschnitt 5: Neben- und Vorbeschäftigungen ——— */
 
 /**
- * @param {{simplified?: boolean}} [opts]
+ * @param {{simplified?: boolean, vorherigeContext?: 'kurzfristig'|'student'}} [opts]
  * @returns {SectionDef}
  */
 function sectionVorbeschaeftigung_(opts) {
@@ -902,6 +902,13 @@ function sectionVorbeschaeftigung_(opts) {
 			],
 		};
 	}
+	const isKurzfristig = (opts && opts.vorherigeContext) === 'kurzfristig';
+	const vorherigeHint = isKurzfristig
+		? 'Wichtig für die 70-Tage-Regel: maßgeblich sind beendete Beschäftigungen im aktuellen Kalenderjahr.'
+		: 'Wichtig für die 26-Wochen-Regel / Werkstudentenstatus: maßgeblich sind Beschäftigungen in den letzten 12 Monaten.';
+	const vorherigeListeLabel = isKurzfristig
+		? 'Beendete Beschäftigungen (Kalenderjahr)'
+		: 'Beendete Beschäftigungen (letzte 12 Monate)';
 	return {
 		id: 'vorbeschaeftigung',
 		nr: 5,
@@ -930,18 +937,20 @@ function sectionVorbeschaeftigung_(opts) {
 			},
 			{
 				key: 'vorherigeJobs12',
-				label: 'Vorherige Jobs in den letzten 12 Monaten?',
+				label: 'Gab es bereits beendete Beschäftigungen im aktuellen Kalenderjahr (bei Studenten: in den letzten 12 Monaten)?',
 				type: 'radio',
 				required: true,
+				showIfKey: '_showVorherigeJobs',
+				showIfValue: 'ja',
 				options: [
 					{ value: 'nein', label: 'Nein' },
 					{ value: 'ja', label: 'Ja' },
 				],
-				hint: 'Relevant u. a. für 26-Wochen-Regel / Werkstudent / Kurzfristig',
+				hint: vorherigeHint,
 			},
 			{
 				key: 'vorherigeJobsListe',
-				label: 'Vorherige Beschäftigungen (12 Monate)',
+				label: vorherigeListeLabel,
 				type: 'repeatable',
 				required: true,
 				showIfKey: 'vorherigeJobs12',
@@ -1200,7 +1209,7 @@ function schemaSvPflichtig_() {
 			sectionStatusQuali_(),
 			sectionSteuerKinder_(profil),
 			sectionSv_(profil),
-			sectionVorbeschaeftigung_(),
+			sectionVorbeschaeftigung_({ vorherigeContext: 'student' }),
 			sectionBank_(),
 			sectionAbschluss_(),
 		],
@@ -1221,7 +1230,7 @@ function schemaGeringfuegig_() {
 			sectionStatusQuali_(),
 			sectionSteuerKinder_(profil),
 			sectionSv_(profil),
-			sectionVorbeschaeftigung_(),
+			sectionVorbeschaeftigung_({ vorherigeContext: 'student' }),
 			sectionBank_(),
 			sectionAbschluss_(),
 		],
@@ -1242,7 +1251,7 @@ function schemaKurzfristig_() {
 			sectionStatusQuali_(),
 			sectionSteuerKinder_(profil),
 			sectionSv_(profil),
-			sectionVorbeschaeftigung_(),
+			sectionVorbeschaeftigung_({ vorherigeContext: 'kurzfristig' }),
 			sectionBank_(),
 			sectionAbschluss_(),
 		],
@@ -1456,6 +1465,15 @@ function withDerivedShowFlags_(payload, profil) {
 	data._nebenttaetigkeitsgenehmigung = matrixFlags._nebenttaetigkeitsgenehmigung;
 	data._nebenttaetigkeitsgenehmigungHaupt = matrixFlags._nebenttaetigkeitsgenehmigungHaupt;
 
+	const showVorherige =
+		profil === EINLADUNGS_PROFIL.KURZFRISTIG ||
+		String(data.statusBeiBeginn || '') === 'student';
+	data._showVorherigeJobs = showVorherige ? 'ja' : 'nein';
+	if (!showVorherige) {
+		data.vorherigeJobs12 = '';
+		data.vorherigeJobsListe = [];
+	}
+
 	return data;
 }
 
@@ -1541,6 +1559,11 @@ function normalizePayloadDefaults_(payload, profil) {
 	// kurzfristig = SV-frei: keine PV-Kinderdaten speichern (Altlasten leeren)
 	if (profil === EINLADUNGS_PROFIL.KURZFRISTIG) {
 		data.kinderListe = [];
+	}
+	// Vorbeschäftigungen nur bei kurzfristig oder Status Student — sonst Altlasten leeren
+	if (String(data._showVorherigeJobs || '') !== 'ja') {
+		data.vorherigeJobs12 = '';
+		data.vorherigeJobsListe = [];
 	}
 	return data;
 }

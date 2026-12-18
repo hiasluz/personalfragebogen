@@ -31,18 +31,24 @@ function uebernehmenZuMitarbeiter_(invitationId, hrOverrides) {
 	const personalNr = getNextPersonalNrFromSheet_(sheet);
 	const emptyRow = findFirstEmptyPersonalNrRow_(sheet);
 	const rowData = buildMitarbeiterRow_(personalNr, payload, invite, hrOverrides || {});
-
-	if (emptyRow) {
-		sheet.getRange(emptyRow, 1, 1, rowData.length).setValues([rowData]);
+	const writtenRow = blankMitarbeiterGrunddatenCols_(rowData.slice());
+	let targetRow = emptyRow;
+	if (targetRow) {
+		sheet.getRange(targetRow, 1, 1, writtenRow.length).setValues([writtenRow]);
 	} else {
-		sheet.appendRow(rowData);
+		sheet.appendRow(writtenRow);
+		targetRow = sheet.getLastRow();
 	}
+	writeMitarbeiterFragebogenCols_(sheet, targetRow, payload, invite);
 
 	try {
-		histSeedLiteFromMitarbeiterRow_(lohnSs, rowData, new Date());
+		const ab = new Date();
+		histSeedLiteFromMitarbeiterRow_(lohnSs, rowData, ab);
+		histSeedLiteGrunddaten_(lohnSs, personalNr, payload, invite, hrOverrides || {}, ab);
 	} catch (err) {
 		console.error('Hist-Seed Übernahme fehlgeschlagen');
 	}
+	copyGrunddatenFormulasFromRow2_(sheet, targetRow);
 
 	let moved = 0;
 	try {
@@ -221,4 +227,100 @@ function defaultAv_(profil) {
 
 function defaultPv_(profil) {
 	return profil === EINLADUNGS_PROFIL.GERINGFUEGIG ? '' : '';
+}
+
+/**
+ * Mitarbeiter-Spalten, die nur noch Hist_Grunddaten sind (1-basiert).
+ * @type {readonly number[]}
+ */
+const MITARBEITER_GRUNDDATEN_COLS_ = Object.freeze([
+	15, 19, 25, 26,
+	59, 60, 62, 63, 64, 65, 66, 67, 68,
+	70, 71, 72, 73, 74, 75, 76, 77, 78,
+]);
+
+/**
+ * @param {unknown[]} rowData 0-basiert
+ * @returns {unknown[]}
+ */
+function blankMitarbeiterGrunddatenCols_(rowData) {
+	const copy = (rowData || []).slice();
+	MITARBEITER_GRUNDDATEN_COLS_.forEach(function (col1) {
+		const idx = col1 - 1;
+		if (idx >= 0) {
+			copy[idx] = '';
+		}
+	});
+	return copy;
+}
+
+/**
+ * Lookup-Formeln von Mitarbeiter-Zeile 2 auf neue Zeile (Grunddaten-Spalten).
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet
+ * @param {number} targetRow
+ */
+function copyGrunddatenFormulasFromRow2_(sheet, targetRow) {
+	if (!sheet || targetRow < 3) {
+		return;
+	}
+	MITARBEITER_GRUNDDATEN_COLS_.forEach(function (col) {
+		const src = sheet.getRange(2, col);
+		if (src.getFormula()) {
+			src.copyTo(
+				sheet.getRange(targetRow, col),
+				SpreadsheetApp.CopyPasteType.PASTE_FORMULA,
+				false
+			);
+		}
+	});
+}
+
+/**
+ * Mitarbeiter BG–BY (1-basiert) — analog löhne MITARBEITER_COL / MitarbeiterFragebogen.js.
+ * Personfeste Fragebogen-Stammdaten → Hist_Grunddaten (nicht Mitarbeiter-Werte).
+ * Hier nur Nicht-Grunddaten: Familienstand, Führerscheine, Notfall, KV_Art.
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet
+ * @param {number} rowIndex
+ * @param {Object} form
+ * @param {Object} invite
+ */
+function writeMitarbeiterFragebogenCols_(sheet, rowIndex, form, invite) {
+	if (!sheet || !rowIndex) {
+		return;
+	}
+	const data = form || {};
+	const COL = {
+		FAMILIENSTAND: 18,
+		FUEHRERSCHEINE: 48,
+		NOTFALL: 47,
+		KV_ART: 69,
+		EXTRA: 77,
+	};
+
+	if (sheet.getMaxColumns() < COL.EXTRA) {
+		sheet.insertColumnsAfter(sheet.getMaxColumns(), COL.EXTRA - sheet.getMaxColumns());
+	}
+
+	if (data.familienstand) {
+		sheet.getRange(rowIndex, COL.FAMILIENSTAND).setValue(String(data.familienstand).trim());
+	}
+	if (data.kvArt) {
+		sheet.getRange(rowIndex, COL.KV_ART).setValue(String(data.kvArt).trim());
+	}
+
+	if (Array.isArray(data.fuehrerscheinklassen) && data.fuehrerscheinklassen.length) {
+		const fs = data.fuehrerscheinklassen.map((x) => String(x || '').trim()).filter(Boolean).join(', ');
+		if (fs) {
+			sheet.getRange(rowIndex, COL.FUEHRERSCHEINE).setValue(fs);
+		}
+	}
+	if (data.notfallkontaktName || data.notfallkontaktTel) {
+		const nk = [data.notfallkontaktName, data.notfallkontaktTel]
+			.map((x) => String(x || '').trim())
+			.filter(Boolean)
+			.join(' · ');
+		if (nk) {
+			sheet.getRange(rowIndex, COL.NOTFALL).setValue(nk);
+		}
+	}
 }

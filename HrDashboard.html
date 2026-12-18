@@ -85,6 +85,34 @@
 	<script>
 		var activeDetailId = '';
 		var lastListById = {};
+		var didAutoFocusInvite = false;
+		var FOCUS_INVITATION_ID = <?!= JSON.stringify(focusInvitationId || '') ?>;
+
+		function readFocusInvitationId() {
+			if (FOCUS_INVITATION_ID) return String(FOCUS_INVITATION_ID);
+			try {
+				var params = new URLSearchParams(window.location.search);
+				var q = params.get('invitationId');
+				if (q) return String(q);
+			} catch (e) {}
+			var hash = String(window.location.hash || '').replace(/^#/, '');
+			if (hash.indexOf('invitationId=') === 0) {
+				return decodeURIComponent(hash.slice('invitationId='.length).split('&')[0] || '');
+			}
+			return '';
+		}
+
+		function highlightInviteRow(id) {
+			var rows = document.querySelectorAll('#inviteBody tr');
+			for (var i = 0; i < rows.length; i++) {
+				rows[i].classList.toggle('is-focus', rows[i].getAttribute('data-invitation-id') === id);
+			}
+			var safe = String(id || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+			var tr = document.querySelector('#inviteBody tr[data-invitation-id="' + safe + '"]');
+			if (tr && tr.scrollIntoView) {
+				tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			}
+		}
 
 		function showBanner(msg, type) {
 			var el = document.getElementById('banner');
@@ -164,6 +192,7 @@
 						var id = String(item.invitationId || '');
 						if (id) lastListById[id] = item;
 						var tr = document.createElement('tr');
+						if (id) tr.setAttribute('data-invitation-id', id);
 						tr.innerHTML =
 							'<td>' + item.inviteEmail + (item.displayName ? '<br><span class="hint">' + item.displayName + '</span>' : '') + '</td>' +
 							'<td>' + item.einladungsProfil + '</td>' +
@@ -187,6 +216,14 @@
 						}
 						body.appendChild(tr);
 					});
+					var focusId = readFocusInvitationId();
+					if (focusId) {
+						highlightInviteRow(focusId);
+						if (!didAutoFocusInvite) {
+							didAutoFocusInvite = true;
+							openDetail(focusId, lastListById[focusId]);
+						}
+					}
 				},
 				failure: function (err) {
 					console.error('listInvitations fail', err);

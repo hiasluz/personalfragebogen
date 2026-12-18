@@ -13,7 +13,7 @@ function doGet(e) {
 	const surface = resolveDoGetSurface_(e);
 
 	if (surface === 'hr') {
-		return serveHrDashboard_();
+		return serveHrDashboard_(e);
 	}
 
 	if (token) {
@@ -108,9 +108,10 @@ function servePublicForm_(token) {
 }
 
 /**
+ * @param {GoogleAppsScript.Events.DoGet} [e]
  * @returns {GoogleAppsScript.HTML.HtmlOutput}
  */
-function serveHrDashboard_() {
+function serveHrDashboard_(e) {
 	const email = Session.getActiveUser().getEmail();
 	if (!email || !isHrUser_(email)) {
 		return HtmlService.createHtmlOutput(
@@ -120,8 +121,10 @@ function serveHrDashboard_() {
 			.setFaviconUrl(FAVICON_URL);
 	}
 
+	const params = (e && e.parameter) || {};
 	const template = HtmlService.createTemplateFromFile('HrDashboard');
 	template.hrEmail = email;
+	template.focusInvitationId = String(params.invitationId || '').trim();
 	return template
 		.evaluate()
 		.setTitle('Personalfragebogen — HR')

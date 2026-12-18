@@ -151,7 +151,7 @@
 			next._minderjaehrig = (age != null && age < 18) ? 'ja' : 'nein';
 			next.minderjaehrig = next._minderjaehrig;
 			var profil = state && state.profil ? state.profil : '';
-			next._kinderGeburtsdaten = (profil === 'sv_pflichtig' && String(next.kinder || '') === 'ja') ? 'ja' : 'nein';
+			if (String(next.betrieblicheFahrzeuge || '') !== 'ja') next.fuehrerscheinklassen = [];
 			if (profil === 'kurzfristig') next.kinderListe = [];
 			if (profil === 'schuelerpraktikum') {
 				next.statusBeiBeginn = 'schueler';
@@ -336,6 +336,16 @@
 				});
 				return r + '</div>';
 			}
+			if (type === 'checkboxes') {
+				var selected = {};
+				(Array.isArray(val) ? val : []).forEach(function (v) { selected[String(v)] = true; });
+				var g = '<div class="radio-row">';
+				(options || []).forEach(function (o, i) {
+					var cid = id + '_' + i;
+					g += '<label for="' + cid + '"><input type="checkbox" name="' + name + '" id="' + cid + '" value="' + o.value + '"' + (selected[String(o.value)] ? ' checked' : '') + '> ' + o.label + '</label>';
+				});
+				return g + '</div>';
+			}
 			if (type === 'checkbox') {
 				var cbText = (fieldLabel && fieldLabel.length > 40) ? fieldLabel : 'Ja';
 				/* Legal-Text: Input + Label getrennt, damit Link-Klick Checkbox nicht toggelt */
@@ -434,6 +444,12 @@
 					if (field.type === 'radio') {
 						var checked = document.querySelector('input[name="' + field.key + '"]:checked');
 						next[field.key] = checked ? checked.value : '';
+					} else if (field.type === 'checkboxes') {
+						var selected = [];
+						document.querySelectorAll('input[name="' + field.key + '"]:checked').forEach(function (el) {
+							selected.push(el.value);
+						});
+						next[field.key] = selected;
 					} else if (field.type === 'checkbox') {
 						var cb = document.getElementById('f_' + field.key);
 						next[field.key] = cb ? !!cb.checked : false;
@@ -497,6 +513,13 @@
 								}
 							});
 						});
+						return;
+					}
+					if (field.type === 'checkboxes') {
+						var selectedCb = Array.isArray(data[field.key])
+							? data[field.key].filter(function (v) { return String(v || '').trim() !== ''; })
+							: [];
+						if (field.required && !selectedCb.length) missing.push(field.label);
 						return;
 					}
 					var val = data[field.key];

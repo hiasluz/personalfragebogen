@@ -16,7 +16,7 @@ var EU_EWR_CH_ = Object.freeze({
  * @typedef {Object} FieldDef
  * @property {string} key
  * @property {string} label
- * @property {string} type text|email|tel|date|select|radio|checkbox|textarea|number|repeatable
+ * @property {string} type text|email|tel|date|select|radio|checkbox|checkboxes|textarea|number|repeatable
  * @property {boolean} [required]
  * @property {{value: string, label: string, hint?: string}[]} [options]
  * @property {string} [showIfKey]
@@ -616,6 +616,32 @@ function sectionStatusQuali_() {
 				showIfKey: 'statusBeiBeginn',
 				showIfValue: 'sonstige',
 			},
+			{
+				key: 'betrieblicheFahrzeuge',
+				label: 'Wirst du für deine Arbeit bei uns betriebliche Fahrzeuge (z. B. Traktor, Lieferwagen) führen?',
+				type: 'radio',
+				required: true,
+				hint: 'Nur bei „Ja“ werden die Führerscheinklassen abgefragt.',
+				options: [
+					{ value: 'nein', label: 'Nein' },
+					{ value: 'ja', label: 'Ja' },
+				],
+			},
+			{
+				key: 'fuehrerscheinklassen',
+				label: 'Welche Führerscheinklassen besitzt du?',
+				type: 'checkboxes',
+				required: true,
+				showIfKey: 'betrieblicheFahrzeuge',
+				showIfValue: 'ja',
+				options: [
+					{ value: 'B', label: 'B (PKW)' },
+					{ value: 'BE', label: 'BE (PKW mit Anhänger)' },
+					{ value: 'L', label: 'L (Traktoren bis 40 km/h)' },
+					{ value: 'T', label: 'T (Traktoren bis 60 km/h)' },
+					{ value: 'C1_C', label: 'C1 / C (LKW)' },
+				],
+			},
 		],
 	};
 }
@@ -627,7 +653,7 @@ function sectionStatusQuali_() {
  * @returns {SectionDef}
  */
 /**
- * Geburtsdaten der Kinder (kinderListe) + Geburtsurkunden nur für PV-Abschlag.
+ * Geburtsdaten der Kinder (kinderListe) nur für PV-Abschlag.
  * kurzfristig ist SV-frei → nie. geringfuegig: bewusst noch ohne (Minijob-PV ggf. später).
  * @param {string} profil
  * @returns {boolean}
@@ -1189,17 +1215,6 @@ function buildMarkers_(profil) {
 		},
 	];
 
-	if (needsPvKinderGeburtsdaten_(profil)) {
-		markers.push({
-			key: 'geburtsurkundenKinder',
-			label: 'Geburtsurkunden der Kinder',
-			required: false,
-			showIfKey: '_kinderGeburtsdaten',
-			showIfValue: 'ja',
-			hint: 'Wenn Geburtsdaten der Kinder angegeben werden',
-		});
-	}
-
 	return markers;
 }
 
@@ -1419,7 +1434,7 @@ function schemaSchuelerpraktikum_() {
 }
 
 /**
- * Virtuelle Flags für showIf (Nicht-EU, Minderjährig, Kinder-Geburtsdaten, …).
+ * Virtuelle Flags für showIf (Nicht-EU, Minderjährig, …).
  * @param {Object} payload
  * @param {string} [profil]
  * @returns {Object}
@@ -1429,9 +1444,10 @@ function withDerivedShowFlags_(payload, profil) {
 	data._nichtEuEwrCh = needsAufenthaltstitel_(data) ? 'ja' : 'nein';
 	data._minderjaehrig = isMinderjaehrigFromGebDatum_(data.gebDatum) ? 'ja' : 'nein';
 	data.minderjaehrig = data._minderjaehrig;
-	const kinderJa = String(data.kinder || '') === 'ja';
-	data._kinderGeburtsdaten =
-		needsPvKinderGeburtsdaten_(profil) && kinderJa ? 'ja' : 'nein';
+
+	if (String(data.betrieblicheFahrzeuge || '') !== 'ja') {
+		data.fuehrerscheinklassen = [];
+	}
 
 	if (String(data.versteuerungArt || '') === 'pauschal') {
 		data.abrechnungAls = '';
@@ -1549,7 +1565,7 @@ function normalizePayloadDefaults_(payload, profil) {
 	} else if (data.statusBeiBeginn) {
 		data.studium = 'nein';
 	}
-	['kinderListe', 'weitereJobsListe', 'vorherigeJobsListe'].forEach((key) => {
+	['kinderListe', 'weitereJobsListe', 'vorherigeJobsListe', 'fuehrerscheinklassen'].forEach((key) => {
 		if (typeof data[key] === 'string') {
 			try {
 				data[key] = JSON.parse(data[key]);
@@ -1644,6 +1660,15 @@ function validatePayloadRequired_(profil, payload) {
 						}
 					});
 				});
+				return;
+			}
+			if (field.type === 'checkboxes') {
+				const selected = Array.isArray(data[field.key])
+					? data[field.key].filter((v) => String(v || '').trim() !== '')
+					: [];
+				if (field.required && !selected.length) {
+					missing.push(field.label);
+				}
 				return;
 			}
 			const val = data[field.key];

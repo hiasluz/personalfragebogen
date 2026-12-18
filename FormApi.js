@@ -62,6 +62,11 @@ function uploadNachweis(token, fileName, mimeType, base64Data, nachweisKey) {
 	if (!invite.driveFolderId) {
 		return { ok: false, error: 'kein_ordner' };
 	}
+	const schema = getSchemaForProfil_(invite.einladungsProfil);
+	const allowedKeys = (schema.nachweise || []).map((n) => n && n.key).filter(Boolean);
+	if (!allowedKeys.includes(nachweisKey)) {
+		return { ok: false, error: 'ungueltiger_nachweis' };
+	}
 	const safeName = String(nachweisKey || 'nachweis') + '_' + String(fileName || 'datei').replace(/[^\w.\-äöüÄÖÜß ]+/g, '_');
 	const saved = saveBase64ToFolder_(invite.driveFolderId, safeName, mimeType || 'application/octet-stream', base64Data);
 	const antwort = getAntwort_(invite.invitationId);
@@ -187,6 +192,25 @@ function buildSummaryHtml_(invite, payload, schema) {
 			}
 			const val = data[field.key];
 			if (val === undefined || val === null || val === '' || val === false) {
+				return;
+			}
+			if (field.type === 'checkboxes') {
+				const selected = Array.isArray(val) ? val.filter((v) => String(v || '').trim() !== '') : [];
+				if (!selected.length) {
+					return;
+				}
+				const labelsByVal = {};
+				(field.options || []).forEach((o) => {
+					labelsByVal[String(o.value)] = o.label;
+				});
+				const shown = selected.map((v) => labelsByVal[String(v)] || String(v)).join(', ');
+				rows.push(
+					'<p style="font-family:Manrope,sans-serif;margin:0.25rem 0"><strong>' +
+						escapeHtml_(field.label) +
+						':</strong> ' +
+						escapeHtml_(shown) +
+						'</p>',
+				);
 				return;
 			}
 			if (field.type === 'repeatable' && Array.isArray(val)) {

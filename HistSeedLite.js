@@ -85,6 +85,90 @@ function histSeedLiteFromMitarbeiterRow_(ss, maRow, gueltigAb) {
 }
 
 /**
+ * Fragebogen-Extra JSON analog früherer Mitarbeiter-Spalte BY.
+ * @param {Object} form
+ * @param {Object} [invite]
+ * @returns {string}
+ */
+function histSeedLiteFragebogenExtra_(form, invite) {
+	const data = form || {};
+	const EXTRA_KEYS = [
+		'staatsangehoerigkeitAndere', 'hochschule', 'studiengang', 'fachsemester',
+		'urlaubssemester', 'artDesStudiums', 'dualStudiumsArt', 'dualVerguetungPraxis',
+		'pflichtpraktikum', 'jobAlsUeberbrueckung', 'ausbildungBeiUns', 'elternzeit',
+		'leistungArt', 'meldepflichtAgentur', 'regelaltersgrenzeErreicht', 'artDerRente',
+		'statusSonstige', 'kinderListe', 'weitereJobsListe', 'vorherigeJobs12',
+		'vorherigeJobsListe', 'fuehrerscheinklassen', 'krankenkasseName', 'steuerklNeben',
+		'notfallkontaktName', 'notfallkontaktTel', 'gesundheitEinschraenkung',
+		'gesundheitDetails', 'verguetung', 'vertreterName', 'vertreterTel',
+		'rvMerkblattGelesen', 'rvErklaerung',
+	];
+	/** @type {Object} */
+	const extra = {};
+	EXTRA_KEYS.forEach(function (key) {
+		const val = data[key];
+		if (val === undefined || val === null || val === '') {
+			return;
+		}
+		if (Array.isArray(val) && !val.length) {
+			return;
+		}
+		extra[key] = val;
+	});
+	if (invite && invite.einladungsProfil) {
+		extra.einladungsProfil = invite.einladungsProfil;
+	}
+	return Object.keys(extra).length ? JSON.stringify(extra) : '';
+}
+
+/**
+ * Hist_Grunddaten: personfeste Felder (Ersteintritt, Vers-Nr., Fragebogen ohne KV_Art).
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss
+ * @param {number} personalnr
+ * @param {Object} form
+ * @param {Object} invite
+ * @param {Object} hr
+ * @param {Date} gueltigAb
+ */
+function histSeedLiteGrunddaten_(ss, personalnr, form, invite, hr, gueltigAb) {
+	const data = form || {};
+	const h = hr || {};
+	const ab = gueltigAb instanceof Date ? gueltigAb : new Date(gueltigAb);
+	const bis = HIST_END_DATE_LITE;
+	const staats = String(data.staatsangehoerigkeit || '').trim();
+	const staatsDisplay = staats === 'Andere'
+		? String(data.staatsangehoerigkeitAndere || data.staatsangehoerigkeitLabel || 'Andere').trim()
+		: staats;
+	appendHistIfPresent_(ss, 'Hist_Grunddaten', [
+		personalnr,
+		h.ersteintritt || data.ersteintritt || '',
+		data.versnr || '',
+		data.gebDatum || '',
+		data.steuerIdentnr || '',
+		String(data.geburtsort || '').trim(),
+		staatsDisplay,
+		String(data.schwerbehinderung || '').trim(),
+		String(data.schwerbehinderungGrad || '').trim(),
+		String(data.gleichstellung || '').trim(),
+		String(data.schulabschluss || '').trim(),
+		String(data.berufsausbildung || '').trim(),
+		'nein',
+		String(data.statusBeiBeginn || '').trim(),
+		String(data.bankname || '').trim(),
+		String(data.bic || '').trim(),
+		String(data.versteuerungArt || '').trim(),
+		String(data.abrechnungAls || '').trim(),
+		String(data.kinder || '').trim(),
+		String(data.rvBefreiung || '').trim(),
+		String(data.betrieblicheFahrzeuge || '').trim(),
+		histSeedLiteFragebogenExtra_(data, invite),
+		String(data.taetigkeitsschluessel || '').trim() || '11101',
+		ab,
+		bis,
+	]);
+}
+
+/**
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss
  * @param {string} sheetName
  * @param {unknown[]} row

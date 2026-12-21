@@ -1,87 +1,190 @@
 /**
- * Schlanker Hist_-Seed für Neuanlage (ohne löhne-Library).
- * Schreibt Initialzeilen in Hist_*-Blätter falls vorhanden.
+ * Hist_-Seed für die Neuanlage (ohne löhne-Library).
+ * Geschrieben wird nach Kopfzeilen-Namen, damit neue oder verschobene Spalten nichts verrutschen.
  */
 
 const HIST_END_DATE_LITE = new Date(9999, 11, 31);
 
+/** Beitragsgruppen [KV, RV, AV, PV] je Personengruppenschlüssel. */
+const HIST_BEITRAGSGRUPPEN_LITE = Object.freeze({
+	101: [1, 1, 1, 1],
+	106: [0, 1, 0, 0],
+	109: [6, 1, 0, 0],
+	110: [0, 0, 0, 0],
+	123: [1, 1, 1, 1],
+});
+
+const HIST_LAENDER_LITE = Object.freeze({ DE: 'Deutschland', AT: 'Österreich', CH: 'Schweiz' });
+
 /**
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss
- * @param {unknown[]} maRow 0-basiert analog submitData
- * @param {Date} gueltigAb
+ * @param {number} personalnr
+ * @param {Object} form Fragebogen-Antworten
+ * @param {Object} invite
+ * @param {Object} hr AG-Felder, haben Vorrang
  */
-function histSeedLiteFromMitarbeiterRow_(ss, maRow, gueltigAb) {
-	const personalnr = maRow[0];
-	if (personalnr === '' || personalnr === null || personalnr === undefined) {
-		return;
+function histSeedNeuanlage_(ss, personalnr, form, invite, hr) {
+	const data = form || {};
+	const h = hr || {};
+	const eintritt = histDateLite_(h.ersteintritt || data.ersteintritt);
+	const ab = eintritt || histDateLite_(new Date());
+	const pgs = String(h.personengruppenschluessel || defaultPgs_(invite.einladungsProfil));
+	const sv = histBeitragsgruppenLite_(pgs, data, h);
+	const text = (value) => String(value || '').trim();
+	const phone = (value) => (text(value) ? "'" + text(value) : '');
+
+	const rows = {
+		Hist_Personalia: {
+			'Anrede': text(data.anrede),
+			'Vorname': text(data.vorname),
+			'Name': text(data.name),
+			'Geburtsname': text(data.namenGeb),
+			'Familienstand': text(data.familienstand),
+		},
+		Hist_Stammdaten: {
+			'Straße': text(data.strasse),
+			'Hausnr': text(data.hausnr),
+			'PLZ': text(data.plz),
+			'Ort': text(data.ort),
+			'Bank': text(data.bank),
+		},
+		Hist_Steuer_SV: {
+			'Steuerkl': h.sk || data.steuerkl || '',
+			'Krankenkasse': text(data.krankenkasse),
+			'Kirchenzug': normalizeKirchenzug_(data.kirchenzug || ''),
+			'Lohnst': h.lohnst || data.lohnst || (data.versteuerungArt === 'pauschal' ? 'Pausch' : 'ja'),
+			'K.-St.': h.kst || data.kst || '',
+			'Mehrfachbesch.': data.mehrfachbeschaeftigung || 'nein',
+			'KFB': h.kfb || data.kfb || 0,
+			'KV': sv.kv,
+			'RV': sv.rv,
+			'AV': sv.av,
+			'PV': sv.pv,
+			'PV-Z': h.pvz || data.pvz || 0,
+			'KV_Art': text(data.kvArt),
+			'PGS': pgs,
+		},
+		Hist_Arbeitszeit_Vertrag: {
+			'Stunden/Woche': h.stundenWoche || '',
+			'Bezugszeitraum': 'Woche',
+		},
+		Hist_Beschaeftigung: {
+			'Beginn': ab,
+			'Ende': histDateLite_(h.ende1 || data.ende1) || '',
+		},
+		Hist_Kontakt: {
+			'Tel1': phone(data.telefonnr),
+			'Tel2': phone(data.tel2),
+			'E-Mail': text(data.email),
+		},
+		Hist_Gehalt: {
+			'Standartlohn': 0,
+		},
+		Hist_Grunddaten: histGrunddatenLite_(data, invite, ab),
+	};
+
+	const fuehrerscheine = (Array.isArray(data.fuehrerscheinklassen) ? data.fuehrerscheinklassen : [])
+		.map(text).filter(Boolean).join(', ');
+	if (fuehrerscheine) {
+		rows.Hist_Einsatz = { 'Führerscheine': fuehrerscheine };
 	}
-	const ab = gueltigAb instanceof Date ? gueltigAb : new Date(gueltigAb);
-	const bis = HIST_END_DATE_LITE;
+	const notfall = [data.notfallkontaktName, data.notfallkontaktTel].map(text).filter(Boolean).join(' · ');
+	if (notfall) {
+		rows.Hist_Notfall = { 'Notfallkontakte': notfall };
+	}
 
-	appendHistIfPresent_(ss, 'Hist_Stammdaten', [
-		personalnr,
-		maRow[4] ?? '',
-		maRow[5] ?? '',
-		maRow[6] ?? '',
-		maRow[7] ?? '',
-		maRow[9] ?? '',
-		ab,
-		bis,
-	]);
+	const missing = Object.keys(rows).filter((name) => !ss.getSheetByName(name));
+	if (missing.length) {
+		throw new Error('Blätter fehlen: ' + missing.join(', '));
+	}
+	Object.keys(rows).forEach((name) => {
+		appendHistByHeader_(ss.getSheetByName(name), Object.assign(
+			{ 'Personalnr': personalnr, 'Gültig_Ab': ab, 'Gültig_Bis': HIST_END_DATE_LITE },
+			rows[name]
+		));
+	});
+}
 
-	appendHistIfPresent_(ss, 'Hist_Steuer_SV', [
-		personalnr,
-		maRow[19] ?? '',
-		maRow[8] ?? '',
-		maRow[10] ?? '',
-		maRow[11] ?? '',
-		maRow[13] ?? '',
-		maRow[21] ?? '',
-		maRow[30] ?? '',
-		maRow[31] ?? '',
-		maRow[32] ?? '',
-		maRow[33] ?? '',
-		maRow[34] ?? '',
-		maRow[35] ?? '',
-		ab,
-		bis,
-	]);
+/**
+ * @param {string} pgs
+ * @param {Object} form
+ * @param {Object} hr
+ * @returns {{kv: unknown, rv: unknown, av: unknown, pv: unknown}}
+ */
+function histBeitragsgruppenLite_(pgs, form, hr) {
+	const [kv, rv, av, pv] = HIST_BEITRAGSGRUPPEN_LITE[pgs] || ['', '', '', ''];
+	const privat = form.kvArt === 'privat';
+	const befreit = pgs === '109' && form.rvBefreiung === 'ja';
+	const pick = (override, fallback) => (/^\d+$/.test(String(override || '')) ? Number(override) : fallback);
+	return {
+		kv: pick(hr.kv, privat ? 0 : kv),
+		rv: pick(hr.rv, befreit ? 5 : rv),
+		av: pick(hr.av, av),
+		pv: pick(hr.pv, privat ? 0 : pv),
+	};
+}
 
-	appendHistIfPresent_(ss, 'Hist_Arbeitszeit_Vertrag', [
-		personalnr,
-		maRow[37] ?? 0,
-		maRow[38] ?? '',
-		maRow[12] ?? '',
-		ab,
-		bis,
-	]);
+/**
+ * @param {Object} data
+ * @param {Object} invite
+ * @param {Date} eintritt
+ * @returns {Object} Spalten von Hist_Grunddaten
+ */
+function histGrunddatenLite_(data, invite, eintritt) {
+	const text = (value) => String(value || '').trim();
+	const staats = text(data.staatsangehoerigkeit);
+	return {
+		'Ersteintritt': eintritt,
+		'Vers-Nr': text(data.versnr),
+		'Geb-Datum': histDateLite_(data.gebDatum) || '',
+		'Steuer-Identnr': text(data.steuerIdentnr),
+		'Geburtsort': text(data.geburtsort),
+		'Staatsangehörigkeit': staats === 'Andere'
+			? text(data.staatsangehoerigkeitAndere || data.staatsangehoerigkeitLabel || 'Andere')
+			: (HIST_LAENDER_LITE[staats] || staats),
+		'Schwerbehinderung': text(data.schwerbehinderung),
+		'Schwerbehinderung_Grad': text(data.schwerbehinderungGrad),
+		'Gleichstellung': text(data.gleichstellung),
+		'Schulabschluss': text(data.schulabschluss),
+		'Berufsausbildung': text(data.berufsausbildung),
+		'Überlassen': 'nein',
+		'Status_bei_Beginn': text(data.statusBeiBeginn),
+		'Bankname': text(data.bankname),
+		'BIC': text(data.bic),
+		'Versteuerung_Art': text(data.versteuerungArt),
+		'Abrechnung_als': text(data.abrechnungAls),
+		'Kinder': text(data.kinder),
+		'RV_Befreiung': text(data.rvBefreiung),
+		'Betriebliche_Fahrzeuge': text(data.betrieblicheFahrzeuge),
+		'Fragebogen_Extra': histSeedLiteFragebogenExtra_(data, invite),
+		'Tätigkeitsschlüssel': text(data.taetigkeitsschluessel) || '11101',
+	};
+}
 
-	appendHistIfPresent_(ss, 'Hist_Beschaeftigung', [
-		personalnr,
-		maRow[14] ?? '',
-		maRow[15] ?? '',
-		maRow[16] ?? '',
-		maRow[17] ?? '',
-		ab,
-		bis,
-	]);
+/**
+ * Datum ohne Uhrzeit; 'yyyy-mm-dd' wird lokal gelesen.
+ * @param {unknown} value
+ * @returns {Date|null}
+ */
+function histDateLite_(value) {
+	if (!value) {
+		return null;
+	}
+	const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value));
+	if (iso) {
+		return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+	}
+	const d = new Date(value);
+	return isNaN(d.getTime()) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
 
-	appendHistIfPresent_(ss, 'Hist_Kontakt', [
-		personalnr,
-		maRow[26] ?? '',
-		maRow[27] ?? '',
-		maRow[28] ?? '',
-		ab,
-		bis,
-	]);
-
-	appendHistIfPresent_(ss, 'Hist_Gehalt', [
-		personalnr,
-		0,
-		maRow[20] === '' ? 0 : maRow[20],
-		ab,
-		bis,
-	]);
+/**
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet
+ * @param {Object} values Kopfzeilen-Name → Wert
+ */
+function appendHistByHeader_(sheet, values) {
+	const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+	sheet.appendRow(headers.map((header) => values[String(header).trim()] ?? ''));
 }
 
 /**
@@ -119,64 +222,4 @@ function histSeedLiteFragebogenExtra_(form, invite) {
 		extra.einladungsProfil = invite.einladungsProfil;
 	}
 	return Object.keys(extra).length ? JSON.stringify(extra) : '';
-}
-
-/**
- * Hist_Grunddaten: personfeste Felder (Ersteintritt, Vers-Nr., Fragebogen ohne KV_Art).
- * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss
- * @param {number} personalnr
- * @param {Object} form
- * @param {Object} invite
- * @param {Object} hr
- * @param {Date} gueltigAb
- */
-function histSeedLiteGrunddaten_(ss, personalnr, form, invite, hr, gueltigAb) {
-	const data = form || {};
-	const h = hr || {};
-	const ab = gueltigAb instanceof Date ? gueltigAb : new Date(gueltigAb);
-	const bis = HIST_END_DATE_LITE;
-	const staats = String(data.staatsangehoerigkeit || '').trim();
-	const staatsDisplay = staats === 'Andere'
-		? String(data.staatsangehoerigkeitAndere || data.staatsangehoerigkeitLabel || 'Andere').trim()
-		: staats;
-	appendHistIfPresent_(ss, 'Hist_Grunddaten', [
-		personalnr,
-		h.ersteintritt || data.ersteintritt || '',
-		data.versnr || '',
-		data.gebDatum || '',
-		data.steuerIdentnr || '',
-		String(data.geburtsort || '').trim(),
-		staatsDisplay,
-		String(data.schwerbehinderung || '').trim(),
-		String(data.schwerbehinderungGrad || '').trim(),
-		String(data.gleichstellung || '').trim(),
-		String(data.schulabschluss || '').trim(),
-		String(data.berufsausbildung || '').trim(),
-		'nein',
-		String(data.statusBeiBeginn || '').trim(),
-		String(data.bankname || '').trim(),
-		String(data.bic || '').trim(),
-		String(data.versteuerungArt || '').trim(),
-		String(data.abrechnungAls || '').trim(),
-		String(data.kinder || '').trim(),
-		String(data.rvBefreiung || '').trim(),
-		String(data.betrieblicheFahrzeuge || '').trim(),
-		histSeedLiteFragebogenExtra_(data, invite),
-		String(data.taetigkeitsschluessel || '').trim() || '11101',
-		ab,
-		bis,
-	]);
-}
-
-/**
- * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss
- * @param {string} sheetName
- * @param {unknown[]} row
- */
-function appendHistIfPresent_(ss, sheetName, row) {
-	const sheet = ss.getSheetByName(sheetName);
-	if (!sheet) {
-		return;
-	}
-	sheet.appendRow(row);
 }

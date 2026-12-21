@@ -1,6 +1,7 @@
 /**
  * Hist_-Seed für die Neuanlage (ohne löhne-Library).
  * Geschrieben wird nach Kopfzeilen-Namen, damit neue oder verschobene Spalten nichts verrutschen.
+ * Hist_Gehalt bleibt leer: Der erste Satz entsteht in Team-Pflege, sobald der Lohn verhandelt ist.
  */
 
 const HIST_END_DATE_LITE = new Date(9999, 11, 31);
@@ -76,9 +77,6 @@ function histSeedNeuanlage_(ss, personalnr, form, invite, hr) {
 			'Tel1': phone(data.telefonnr),
 			'Tel2': phone(data.tel2),
 			'E-Mail': text(data.email),
-		},
-		Hist_Gehalt: {
-			'Standartlohn': 0,
 		},
 		Hist_Grunddaten: histGrunddatenLite_(data, invite, ab),
 	};
